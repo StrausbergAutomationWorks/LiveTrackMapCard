@@ -53,8 +53,10 @@ export function parseRingWidth(value) {
  * "star": Live Track Intercity Rail's Amtrak (2026-10-09). "maple": a disc
  * with a maple leaf and a wide outer band, VIA Rail's (Lee 2026-10-11 00:02). "shamrock": three heart-shaped
  * leaves and a stem, Irish Rail's InterCity trains (Lee 2026-11-09 00:53).
+ * "pill": a stadium as tall as the marker and as wide as its label, the Netherlands' Intercity trains (D4a-pill,
+ * 2026-11-28).
  */
-export const MARKER_SHAPES = Object.freeze(["star", "maple", "shamrock"]);
+export const MARKER_SHAPES = Object.freeze(["star", "maple", "shamrock", "pill"]);
 
 /**
  * Where an emitter may ask for its label with `marker_label_placement`

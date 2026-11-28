@@ -183,6 +183,68 @@ export function ringStyle(color, ringColor, ringWidth) {
 }
 
 /**
+ * The pill's label width estimate, CSS px a character, and its padding each side (06_MAP_CONTRACT.md D4a-pill).
+ * Estimated, not measured per label: the label's font is the disc's, the same on every marker; seen to fit five
+ * characters at 28 px on the look page (2026-11-28).
+ */
+export const PILL_CHAR_PX = 8.4;
+export const PILL_PAD_PX = 9;
+
+/**
+ * The pill's width for its label at height `h` (D4a-pill): wide enough for the text and its padding, never narrower
+ * than tall.
+ * @param {*} title the label
+ * @param {number} h the marker's size, the pill's height
+ * @returns {number}
+ */
+export function pillWidthPx(title, h) {
+  const n = String(title ?? "").length;
+  return Math.max(h, Math.round(n * PILL_CHAR_PX + 2 * PILL_PAD_PX));
+}
+
+/**
+ * Distance from a pill's centre to its outer edge along a bearing (0 = north, clockwise), for a stadium `w` wide and
+ * `h` tall: on a flat side, or on an end's half circle. A circle (w = h) gives h / 2 at every bearing.
+ * @param {*} deg degrees, any number (accumulated angles allowed); not a number: north
+ * @param {number} w
+ * @param {number} h
+ * @returns {number}
+ */
+export function pillEdgePx(deg, w, h) {
+  const a = w / 2, b = h / 2, c = Math.max(0, a - b), t = ((Number(deg) || 0) * Math.PI) / 180;
+  const ux = Math.abs(Math.sin(t)), uy = Math.abs(Math.cos(t));
+  if (uy > 1e-9 && (b / uy) * ux <= c + 1e-9) return b / uy;
+  return ux * c + Math.sqrt(Math.max(0, ux * ux * c * c - c * c + b * b));
+}
+
+/**
+ * The shift that centres a pill wider than tall on Leaflet's icon box, which is `size` square and anchored at its
+ * centre (Entity's DivIcon): the marker starts at the box's left edge, so without it a pill is drawn (w - size) / 2
+ * east of its position.
+ * @param {number} w the pill's width
+ * @param {number} size
+ * @returns {string} a CSS declaration, or "" when the pill is no wider than the box
+ */
+export function pillLeftStyle(w, size) {
+  return w > size ? ` left: ${+((size - w) / 2).toFixed(2)}px;` : "";
+}
+
+/**
+ * The stall pulse round a pill grows by the same pixels on every side, as round a disc: its box (the pill and `out`
+ * px all round) is scaled 1.8 tall (1.4 held still, reduced motion, LATENESS_CSS), so the horizontal scale is
+ * 1 + (s - 1) x height / width. Seen 2026-11-28: a plain scale(1.4) of a 70 x 38 box ran into the delay badge.
+ * @param {number} w the pill's width
+ * @param {number} size
+ * @param {number} out how far outside the pill the pulse's box starts, px
+ * @returns {string} CSS custom properties, or "" when the pill is no wider than tall
+ */
+export function pillPulseStyle(w, size, out) {
+  if (!(w > size)) return "";
+  const k = (size + 2 * out) / (w + 2 * out);
+  return ` --ltmc-pulse-sx: ${+(1 + 0.8 * k).toFixed(3)}; --ltmc-pulse-sx-rm: ${+(1 + 0.4 * k).toFixed(3)};`;
+}
+
+/**
  * The arrow's drawn size in CSS px for a marker of `size`: width 0.45 x size,
  * never under 8, and three quarters of that tall. One rule for the arrow and
  * for the delay badge, which must clear it.
@@ -202,10 +264,11 @@ export function arrowSize(size) {
  * @param {number} size the disc
  * @param {boolean} hasArrow whether an arrow is drawn
  * @param {string} [ringWidth] the ring-width attribute
+ * @param {number} [width] the marker's width where it is wider than `size` (a pill, D4a-pill); else the disc's
  * @returns {number}
  */
-export function badgeMinWidth(size, hasArrow, ringWidth) {
-  const disc = Number.isFinite(size) && size > 0 ? size : 0;
+export function badgeMinWidth(size, hasArrow, ringWidth, width) {
+  const disc = Number.isFinite(width) && width > 0 ? width : Number.isFinite(size) && size > 0 ? size : 0;
   if (!hasArrow) return disc;
   return disc + 2 * (arrowSize(size).h + drawnBorderPx(ringWidthPx(ringWidth)));
 }
@@ -625,6 +688,23 @@ export default class MapCardEntityMarker extends LitElement {
         </div>
       `;
     }
+    if (this.shape === "pill" && !this.picture && !this.icon) {
+      // The pill (D4a-pill, 2026-11-28): the disc's fill, ring and inner ring on a stadium `size` tall and as
+      // wide as its label, centred on the icon box; the arrow on the stadium's edge. With its label as a heading
+      // tag there is nothing inside it, so it stays `size` wide and the tag and delay sit as on the disc.
+      const pw = tag ? this.size : pillWidthPx(this.title, this.size);
+      return html`
+        <div
+          class="marker pill ${this.extraCssClasses ? this.extraCssClasses : ""}"
+          style="background-color: ${this.color}; ${ringStyle(this.color, this.ringColor, this.ringWidth)}${innerRingStyle(this.innerRingColor, this.innerRingWidth)} ${labelTextStyle(this.color, this.labelColor, this.labelOutline)} height: ${this.size}px; width: ${pw}px;${pillLeftStyle(pw, this.size)}"
+          @click=${this._badgeTap}
+          >
+          ${this._pulse(pw)}
+          ${tag ? this._tag() : this._pillArrow(pw)}
+          ${tag ? this._delayOpposite() : this._inner(pw)}
+        </div>
+      `;
+    }
     // A symbol in the disc (D4a `marker_symbol`) replaces the label inside it;
     // the delay badge stays. Not on a picture or an icon.
     const sym = this.symbol === "star" && !this.picture && !this.icon;
@@ -820,6 +900,33 @@ export default class MapCardEntityMarker extends LitElement {
   }
 
   /**
+   * The pill's arrow (D4a-pill): its frame is a square as wide as the pill, centred on it and turned as the disc's;
+   * the arrow sits on the stadium's outer edge along the bearing (pillEdgePx), not on a circle. Colours as the
+   * disc's arrow. Nothing without an angle.
+   * @param {number} pw the pill's width
+   * @returns {unknown}
+   */
+  _pillArrow(pw) {
+    const style = arrowStyle(this.arrow, this.rotationTransition);
+    if (!style) return "";
+    const own = typeof this.arrowColor === "string" ? this.arrowColor.trim() : "";
+    const c = typeof this.color === "string" ? this.color.trim() : "";
+    const fill = own !== "" ? own : c !== "" && c.toLowerCase() !== "transparent" ? c : "currentColor";
+    const ol = typeof this.arrowOutline === "string" ? this.arrowOutline.trim() : "";
+    const stroke = ol !== "" ? ol : "rgba(0, 0, 0, 0.8)";
+    const { w, h } = arrowSize(this.size);
+    const d = pillEdgePx(this.arrow, pw, this.size);
+    return html`
+      <div class="arrow-frame" style="${style} inset: auto; left: 50%; top: 50%; width: ${pw}px; height: ${pw}px; margin-left: ${-pw / 2}px; margin-top: ${-pw / 2}px;">
+        <svg class="arrow" width="${w}" height="${h}" viewBox="0 0 10 7.5"
+             style="top: ${+(pw / 2 - d - h).toFixed(2)}px; margin-left: ${-w / 2}px;">
+          <path d="M5 0.6 L9.4 6.9 L0.6 6.9 Z" fill="${fill}"
+                stroke="${stroke}" stroke-width="1" stroke-linejoin="round"></path>
+        </svg>
+      </div>`;
+  }
+
+  /**
    * The star itself, under the label: the outer star in the ring colour (the
    * emitter's `marker_ring_color`, else the fill) with a thin white outline,
    * and the inside star, half its area, in the fill (`marker_color`).
@@ -856,7 +963,12 @@ export default class MapCardEntityMarker extends LitElement {
       </svg>`;
   }
 
-  _inner() {
+  /**
+   * What is inside the marker: a picture, an icon, or the label with its delay badge.
+   * @param {number} [width] the marker's width where it is wider than its size (a pill)
+   * @returns {unknown}
+   */
+  _inner(width) {
     if(this.picture) {
       const hasLabel = shouldOverlayPictureLabel(this.prefix, this.suffix, this.label);
       return html`
@@ -876,13 +988,13 @@ export default class MapCardEntityMarker extends LitElement {
     if (!this.prefix && !this.suffix) {
       const scale = this.shape === "star" ? starLabelScale(this.title) : 1;
       return this._withBadge(scale === 1 ? this.title
-        : html`<span class="star-label" style="font-size: ${Math.round(scale * 100)}%;">${this.title}</span>`);
+        : html`<span class="star-label" style="font-size: ${Math.round(scale * 100)}%;">${this.title}</span>`, width);
     } else {
       return this._withBadge(html`
         <span class="prefix" style="display: ${this.prefix ? 'initial' : 'none'}">${this.prefix}</span>
         ${this.title}
         <span class="suffix" style="display: ${this.suffix ? 'initial' : 'none'}">${this.suffix}</span>
-      `);
+      `, width);
     }
   }
 
@@ -896,9 +1008,10 @@ export default class MapCardEntityMarker extends LitElement {
    * Without a badge the label is returned untouched, so a train on time is
    * drawn exactly as before.
    * @param {unknown} label
+   * @param {number} [width] the marker's width where it is wider than its size (a pill): the box is at least that
    * @returns {unknown}
    */
-  _withBadge(label) {
+  _withBadge(label, width) {
     const text = typeof this.delayBadge === "string" ? this.delayBadge.trim() : "";
     const color = latenessColor(this.delayLevel);
     if (text === "" || color === "") return label;
@@ -909,7 +1022,7 @@ export default class MapCardEntityMarker extends LitElement {
     // put it on that train's eastward arrow.
     // (A picture marker never gets here: _inner() draws its own label.)
     const hasArrow = Boolean(arrowStyle(this.arrow, this.rotationTransition));
-    const minW = badgeMinWidth(this.size, hasArrow, this.ringWidth);
+    const minW = badgeMinWidth(this.size, hasArrow, this.ringWidth, width);
     return html`<span class="label-with-badge" style="min-width: ${minW}px;">${label}<span class="delay-badge" style="color: ${color}; text-shadow: ${LABEL_OUTLINE};">${text}</span></span>`;
   }
 
@@ -918,16 +1031,17 @@ export default class MapCardEntityMarker extends LitElement {
    * outside the disc and its halo, in the lateness colour, growing and fading;
    * a still ring under prefers-reduced-motion. The fill and the halo do not
    * change. Not on a picture marker, which clips its overflow.
+   * @param {number} [width] a pill's width: its pulse grows by the same pixels on every side (pillPulseStyle)
    * @returns {unknown}
    */
-  _pulse() {
+  _pulse(width) {
     if (this.pulse !== "true" || (this.picture && !this._bare())) return "";
     const color = latenessColor(this.delayLevel);
     if (color === "") return "";
     // The ring is inside the border box: start the pulse 2 px outside the
     // DRAWN halo, whatever its width.
     const out = drawnBorderPx(ringWidthPx(this.ringWidth)) + 2;
-    return html`<div class="stall-pulse" style="inset: ${-out}px; border-color: ${color};"></div>`;
+    return html`<div class="stall-pulse" style="inset: ${-out}px; border-color: ${color};${width ? pillPulseStyle(width, this.size, out) : ""}"></div>`;
   }
 
   static get styles() {
@@ -998,6 +1112,27 @@ export default class MapCardEntityMarker extends LitElement {
         border-radius: 0;
         font-weight: 700;
         isolation: isolate;
+      }
+      /* D4a-pill: a stadium; the render sets its width and centres it on the icon box. The stall pulse follows its
+         shape (LATENESS_CSS's 50% would be an ellipse round a pill). */
+      .marker.pill {
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .marker.pill .stall-pulse {
+        border-radius: 999px;
+        animation-name: ltmc-stall-pulse-pill;
+      }
+      @keyframes ltmc-stall-pulse-pill {
+        0% { transform: scale(1); opacity: 1; }
+        80% { transform: scale(var(--ltmc-pulse-sx, 1.8), 1.8); opacity: 0; }
+        100% { transform: scale(var(--ltmc-pulse-sx, 1.8), 1.8); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .marker.pill .stall-pulse {
+          animation: none;
+          transform: scale(var(--ltmc-pulse-sx-rm, 1.4), 1.4);
+        }
       }
       .alt-wrap {
         position: relative;
