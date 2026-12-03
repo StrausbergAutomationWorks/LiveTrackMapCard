@@ -13,7 +13,8 @@ jest.mock('./EntityHistoryManager.js');
 const noop = jest.fn();
 const ID = 'geo_location.vessel_1';
 const HOSTILE = 'x" onmouseover="alert(1)" a=\'<img src=x onerror=alert(2)><b>bold</b>&amp;&#39;';
-const ATTRS = 36;
+// 40 since 2026-12-03: state, no-course, course-presumed, picture-arrow (a threat's look, util/Threat.js).
+const ATTRS = 40;
 
 /**
  * @param {object} [opts]

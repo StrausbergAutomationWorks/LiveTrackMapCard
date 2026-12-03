@@ -29,9 +29,10 @@ describe('the classes', () => {
     expect(BAND_BASE).toBe(-10000);
   });
 
-  // D10 since 83f8d70: weather (-10000) 0, fixed (0) 1, water 2, rail 3, air_low 4, air 5.
+  // D10 since 83f8d70: weather (-10000) 0, fixed (0) 1, water 2, rail 3, air_low 4, air 5; air_warfare 6 since
+  // 2026-12-03 (threats in flight, the top class).
   it.each([
-    [0, 1], [9999, 1], [10000, 2], [19999, 2], [20000, 3], [30000, 4], [40000, 5], [40123, 5], [99999, 5],
+    [0, 1], [9999, 1], [10000, 2], [19999, 2], [20000, 3], [30000, 4], [40000, 5], [40123, 5], [49999, 5], [50000, 6], [99999, 6],
     [-1, 0], [-10000, 0], [-10001, 0], [-50000, 0], [undefined, 1], [null, 1], [NaN, 1], ['20000', 3], ['x', 1],
   ])('bandOf(%p) is %p', (offset, band) => {
     expect(bandOf(offset)).toBe(band);

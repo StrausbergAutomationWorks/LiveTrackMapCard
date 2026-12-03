@@ -25,6 +25,7 @@ import HaStaleStateService from '../services/HaStaleStateService.js';
 import { GroupFilter } from '../util/GroupFilter.js';
 import { PathFollower } from '../services/path/PathFollower.js';
 import { CreditsToggle } from '../util/CreditsToggle.js';
+import { WarningBox } from '../util/WarningBox.js';
 import PresenceRenderService from '../presence/PresenceRenderService.js';
 import '../presence/LtmcMapOverview.js';
 import {
@@ -87,6 +88,7 @@ export default class MapCard extends LitElement {
     this.themeMode = this._config.themeMode;
     this.map = this._setupMap();
     this._setupCreditsToggle();
+    this._setupWarningBox();
     this._setupPathFollower();
     // redraw the map every time it resizes
     this.resizeObserver = this._setupResizeObserver();
@@ -192,6 +194,7 @@ export default class MapCard extends LitElement {
       this.radarOverlayService?.render(this.hass);
       this.entitiesRenderService.render(this.hass);
       this.presenceRenderService?.render(this.hass);
+      this.warningBox?.render(this.hass);
       this.initialViewRenderService.render();
 
       if (!this.hasError && this.hadError) {
@@ -423,9 +426,24 @@ export default class MapCard extends LitElement {
     }
   }
 
+  /**
+   * The countdown box at the top of the map (06_MAP_CONTRACT.md D4j `warning_list`, util/WarningBox.js). A failure
+   * never stops the map: the card then draws no box.
+   */
+  _setupWarningBox() {
+    try {
+      this.warningBox = new WarningBox(this.map);
+    } catch (e) {
+      Logger.warn(`[MapCard] warning box not set up: ${e}`);
+      this.warningBox = undefined;
+    }
+  }
+
   _teardown() {
     this.creditsToggle?.dispose();
     this.creditsToggle = undefined;
+    this.warningBox?.dispose();
+    this.warningBox = undefined;
     this.pathFollower?.dispose();
     this.pathFollower = undefined;
     this.resizeObserver?.disconnect();

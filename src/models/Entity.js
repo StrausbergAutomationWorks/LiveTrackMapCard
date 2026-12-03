@@ -18,6 +18,8 @@ import { metres, pathAt, trackRoute } from "../util/TrackPath.js";
 import { canvasMarkerFor } from "../markers/CanvasMarkerLayer.js";
 import { cullMarker } from "../markers/MarkerCull.js";
 import { bandMarker, placement } from "../markers/MarkerPlacement.js";
+import { arrowAttributeFor, threatLook } from "../util/Threat.js";
+import { ConfidenceRing, ringRadius } from "../util/ConfidenceRing.js";
 
 /**
  * The custom element every marker is built from. index.js registers it under
@@ -270,6 +272,18 @@ export default class Entity {
    * @type {Circle}
    */
   circle;
+  /**
+   * The uncertainty ring (D3 `position_confidence_m`, util/ConfidenceRing.js).
+   * @private
+   * @type {ConfidenceRing}
+   */
+  _ring = new ConfidenceRing();
+  /**
+   * The threat look (util/Threat.js) the marker element was last given.
+   * @private
+   * @type {object|undefined}
+   */
+  _currentThreat;
   /**
    * @private
    * @type {GeoJson}
@@ -559,7 +573,8 @@ export default class Entity {
   }
 
   arrowDegrees() {
-    const attr = this.config.arrowAttribute;
+    // The dashboard's arrow_attribute; a threat's course_deg without one (util/Threat.js).
+    const attr = arrowAttributeFor(this.config.arrowAttribute, this.attributes);
     if (!attr) return null;
     const reported = Entity._angleOf(this.attributes[attr]);
     if (reported === null) return null;
@@ -781,6 +796,7 @@ export default class Entity {
     }
     this.historyManager.setup();
     this.circle.setup();
+    this._syncRing();
     this.geoJson.setup();
   }
 
@@ -974,6 +990,7 @@ export default class Entity {
       this.marker = null;
     }
     this.circle.remove();
+    this._ring.remove();
     this.geoJson.remove();
     this.historyManager.remove({ unsubscribe: unsubscribeHistory });
     this._removeTrack();
@@ -1061,6 +1078,7 @@ export default class Entity {
       this.refreshMarkerStyling();
       this.refreshMarkerLateness();
       this.refreshMarkerGroundShadow();
+      this.refreshMarkerThreat();
       this.refreshMarkerZIndex();
       this.refreshTooltip();
       this.updateMarkerPosition();
@@ -1068,6 +1086,7 @@ export default class Entity {
 
     this.historyManager.update();
     this.circle.update();
+    this._syncRing();
     this.geoJson.update();
     this._growTrack();
   }
@@ -1240,6 +1259,41 @@ export default class Entity {
     if (wanted === this._currentGroundShadow) return;
     this._setMarkerAttribute("ground-shadow", wanted);
     this._currentGroundShadow = wanted;
+  }
+
+  /**
+   * A threat's look (06_MAP_CONTRACT.md D4a-state, D2 `course_source`; util/Threat.js): its state, its "?" and its
+   * course arrow, as marker attributes.
+   * @returns {{state: string, "no-course": string, "course-presumed": string, "picture-arrow": string}}
+   */
+  get threatLook() {
+    return threatLook(this.attributes, Boolean(this.markerPicture));
+  }
+
+  /**
+   * Give an existing marker the entity's current threat look. In place, never a rebuild; a canvas marker given a
+   * state or an arrow goes to the DOM (CanvasMarkerLayer.isPlain).
+   */
+  refreshMarkerThreat() {
+    if (!this.marker) return;
+    const wanted = this.threatLook;
+    const was = this._currentThreat || {};
+    for (const k of Object.keys(wanted)) {
+      if (was[k] !== wanted[k]) this._setMarkerAttribute(k, wanted[k]);
+    }
+    this._currentThreat = wanted;
+  }
+
+  /**
+   * Draw, move or remove the uncertainty ring (D3 `position_confidence_m`) for the current marker.
+   * @private
+   */
+  _syncRing() {
+    try {
+      this._ring.sync(this.map, this.marker, ringRadius(this.attributes));
+    } catch (e) {
+      Logger.error("[Entity] uncertainty ring failed for " + this.id, e);
+    }
   }
 
   /**
@@ -1856,6 +1910,8 @@ export default class Entity {
     this._currentStyling = styling;
     const late = this.markerLateness;
     this._currentLateness = late;
+    const threat = this.threatLook;
+    this._currentThreat = threat;
     const shadowAlt = this.groundShadowAltitude;
     this._currentGroundShadow = shadowAlt;
     const zIndexOffset = this.zIndexOffset;
@@ -1904,6 +1960,10 @@ export default class Entity {
             delay-badge="${attr(late["delay-badge"])}"
             delay-level="${attr(late["delay-level"])}"
             pulse="${attr(late["pulse"])}"
+            state="${attr(threat["state"])}"
+            no-course="${attr(threat["no-course"])}"
+            course-presumed="${attr(threat["course-presumed"])}"
+            picture-arrow="${attr(threat["picture-arrow"])}"
             style="${attr(this.config.css)}"
             size="${attr(this.config.size)}"
             extra-css-classes="${attr(extraCssClasses)}"

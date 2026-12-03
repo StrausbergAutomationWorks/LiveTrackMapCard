@@ -64,6 +64,8 @@ export function isPlain(a) {
   if (has(a.icon) && !has(a.picture)) return false;
   if (has(a["place-icon"]) || has(a.alternate) || has(a["delay-badge"]) || a.pulse === "true") return false;
   if (has(a.shape) || has(a.symbol) || a["label-placement"] === "heading") return false;
+  // A threat's state, its "?" or its course arrow (util/Threat.js): drawn in the DOM, over the picture.
+  if (has(a.state) || a["no-course"] === "true" || a["picture-arrow"] === "true") return false;
   if (has(a["ring-width"]) && Number(a["ring-width"]) !== 1) return false;
   const fill = String(a.color || "").trim().toLowerCase();
   if (has(a["ring-color"]) && a["ring-color"].trim().toLowerCase() !== fill) return false;

@@ -1,13 +1,15 @@
 // Where a marker goes: on the canvas or in the DOM, and in which pane.
 //
-// 06_MAP_CONTRACT.md D10 stacks the map's objects in six classes, weather < fixed < water <
-// rail < air_low < air, by a zIndexOffset step of 10000 per class (weather -10000, fixed 0;
-// weather since 83f8d70, 2026-10-27, for tropical cyclones). Leaflet orders DOM markers by
+// 06_MAP_CONTRACT.md D10 stacks the map's objects in seven classes, weather < fixed < water <
+// rail < air_low < air < air_warfare, by a zIndexOffset step of 10000 per class (weather -10000, fixed 0;
+// weather since 83f8d70, 2026-10-27, for tropical cyclones; air_warfare 50000 since 2026-12-03, for
+// threats in flight). Leaflet orders DOM markers by
 // screen y plus that offset, all in one pane. A canvas cannot be interleaved with DOM
 // elements inside one pane, so when the canvas is in use every class gets TWO panes of its
 // own, its canvas and then its DOM markers, stacked in class order:
 //
-//   weather 601/602, fixed 603/604, water 605/606, rail 607/608, air_low 609/610, air 611/612
+//   weather 601/602, fixed 603/604, water 605/606, rail 607/608, air_low 609/610, air 611/612,
+//   air_warfare 613/614
 //
 // (Leaflet's own markerPane is 600, tooltipPane 650.) D10 then holds across canvas and DOM.
 // Inside one class the canvas markers sit under that class's DOM markers rather than being
@@ -19,7 +21,7 @@ import { Marker } from "leaflet";
 import { stats } from "./MarkerStats.js";
 
 /** D10's classes, bottom to top. */
-export const BANDS = Object.freeze(["weather", "fixed", "water", "rail", "air_low", "air"]);
+export const BANDS = Object.freeze(["weather", "fixed", "water", "rail", "air_low", "air", "air_warfare"]);
 /** The zIndexOffset step between two classes (EntityConfig.MAP_LAYER_OFFSETS). */
 export const BAND_STEP = 10000;
 /** The offset of the bottom class, `weather` (EntityConfig.MAP_LAYER_OFFSETS). */
@@ -32,7 +34,7 @@ export const PANE_BASE = 601;
  * class its number falls in; below `weather` is `weather`, above `air` is `air`; absent
  * or not a number is 0, `fixed`.
  * @param {number} z
- * @returns {number} 0..5
+ * @returns {number} 0..6
  */
 export function bandOf(z) {
   const n = Math.floor(((Number(z) || 0) - BAND_BASE) / BAND_STEP);

@@ -1,5 +1,6 @@
 import { LitElement, html, css, unsafeCSS, svg } from "lit";
 import { latenessColor, LATENESS_CSS } from "../util/Lateness.js";
+import { LOST_OPACITY, PRESUMED_ARROW_DASH, PRESUMED_ARROW_OPACITY, THREAT_CASING, THREAT_INK } from "../util/Threat.js";
 
 /**
  * Picture markers only get a text overlay when the user asked for one.
@@ -570,6 +571,10 @@ export default class MapCardEntityMarker extends LitElement {
       'size': {type: Number},
       'tapAction': {type: Object, attribute: 'tap-action'},
       'info': {type: String, attribute: 'info'},
+      'markerState': {type: String, attribute: 'state'},
+      'noCourse': {type: String, attribute: 'no-course'},
+      'coursePresumed': {type: String, attribute: 'course-presumed'},
+      'pictureArrow': {type: String, attribute: 'picture-arrow'},
       'extraCssClasses': {type: String, attribute: 'extra-css-classes'},
     };
   }
@@ -585,7 +590,10 @@ export default class MapCardEntityMarker extends LitElement {
    */
   render() {
     const alt = this._alternateLook();
-    if (!alt) return this._renderLook();
+    if (!alt) {
+      const over = this._threatOverlay();
+      return over === "" ? this._renderLook() : html`${this._renderLook()}${over}`;
+    }
     const a = this._renderLook();
     const b = this._withLook(alt.look, () => this._renderLook());
     const cycle = 2 * alt.s;
@@ -716,7 +724,7 @@ export default class MapCardEntityMarker extends LitElement {
     return html`
         <div
           class="marker ${this.picture ? "picture" : ""}${bare ? " bare" : ""}  ${this.extraCssClasses ? this.extraCssClasses : ""}"
-          style="${disc} ${labelTextStyle(this.color, this.labelColor, this.labelOutline)} height: ${this.size}px; width: ${this.size}px; ${this.picture ? groundShadowStyle(this.groundShadow, this.size) : ""}"
+          style="${disc} ${labelTextStyle(this.color, this.labelColor, this.labelOutline)} height: ${this.size}px; width: ${this.size}px; ${this.picture ? groundShadowStyle(this.groundShadow, this.size) : ""}${this._lostStyle()}"
           @click=${this._badgeTap}
           >
           ${this._pulse()}
@@ -900,6 +908,96 @@ export default class MapCardEntityMarker extends LitElement {
   }
 
   /**
+   * A lost threat (D4a-state): the whole marker faded, shadow included, its angle and colour kept.
+   * @returns {string}
+   */
+  _lostStyle() {
+    return this.markerState === "lost" && this.picture ? ` opacity: ${LOST_OPACITY};` : "";
+  }
+
+  /**
+   * What is drawn OVER a threat's picture (06_MAP_CONTRACT.md D4a-state, D2 `course_source`; util/Threat.js): its
+   * course arrow outside the disc, an X when eliminated, a signal-lost badge when lost, a "?" with no course. A
+   * sibling of the disc, so the disc's clipping does not cut it; it covers the icon's box and takes no pointer.
+   * Empty for every other marker, which then renders exactly as before.
+   * @returns {unknown}
+   */
+  _threatOverlay() {
+    if (!this.picture) return "";
+    const s = Number(this.size) > 0 ? Number(this.size) : 24;
+    const arrow = this.pictureArrow === "true" ? this._threatArrow(s) : "";
+    const x = this.markerState === "eliminated" ? this._threatX(s) : "";
+    const badge = this.markerState === "lost" ? this._lostBadge(s) : "";
+    const q = this.noCourse === "true" ? this._noCourse(s) : "";
+    if (arrow === "" && x === "" && badge === "" && q === "") return "";
+    return html`<div class="threat-overlay" style="width: ${s}px; height: ${s}px;">${arrow}${x}${badge}${q}</div>`;
+  }
+
+  /**
+   * A threat's course: the card's arrow, dark on a white edge, just outside the disc, turned by `arrow` (the
+   * threat's course_deg, or the dashboard's arrow_attribute). Presumed (`course-presumed`): faded, its edge dashed.
+   * @param {number} s
+   * @returns {unknown}
+   */
+  _threatArrow(s) {
+    const style = arrowStyle(this.arrow, this.rotationTransition);
+    if (!style) return "";
+    const { w, h } = arrowSize(s);
+    const presumed = this.coursePresumed === "true";
+    return html`
+      <div class="arrow-frame" style="${style}${presumed ? ` opacity: ${PRESUMED_ARROW_OPACITY};` : ""}">
+        <svg class="arrow threat-arrow" width="${w}" height="${h}" viewBox="0 0 10 7.5"
+             style="top: ${-h - 1}px; margin-left: ${-w / 2}px;">
+          <path d="M5 0.6 L9.4 6.9 L0.6 6.9 Z" fill="${THREAT_INK}" stroke="${THREAT_CASING}"
+                stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="${presumed ? PRESUMED_ARROW_DASH : "none"}"></path>
+        </svg>
+      </div>`;
+  }
+
+  /**
+   * The X over an eliminated threat.
+   * @param {number} s the marker's size
+   * @returns {unknown}
+   */
+  _threatX(s) {
+    return html`
+      <svg class="threat-x" width="${s}" height="${s}" viewBox="0 0 100 100">
+        <path d="M18 18 L82 82 M82 18 L18 82" stroke="${THREAT_CASING}" stroke-width="20" stroke-linecap="round"></path>
+        <path d="M18 18 L82 82 M82 18 L18 82" stroke="${THREAT_INK}" stroke-width="12" stroke-linecap="round"></path>
+      </svg>`;
+  }
+
+  /**
+   * The signal-lost badge at the upper right, two-fifths of the marker across.
+   * @param {number} s the marker's size
+   * @returns {unknown}
+   */
+  _lostBadge(s) {
+    const d = Math.max(12, Math.round(s * 0.4));
+    return html`
+      <svg class="threat-lost" width="${d}" height="${d}" viewBox="-10 -10 20 20" style="right: ${-Math.round(d * 0.15)}px; top: ${-Math.round(d * 0.15)}px;">
+        <circle r="9" fill="${THREAT_CASING}" stroke="${THREAT_INK}" stroke-width="1.4"></circle>
+        <circle cy="2" r="1.3" fill="${THREAT_INK}"></circle>
+        <path d="M-3 2 A3 3 0 0 1 3 2 M-6 2 A6 6 0 0 1 6 2" fill="none" stroke="${THREAT_INK}" stroke-width="1.5"></path>
+        <path d="M-7 6 L7 -7" stroke="#C62828" stroke-width="1.8" stroke-linecap="round"></path>
+      </svg>`;
+  }
+
+  /**
+   * The "?" with no course, a white disc at the centre.
+   * @param {number} s the marker's size
+   * @returns {unknown}
+   */
+  _noCourse(s) {
+    const d = Math.max(12, Math.round(s * 0.48));
+    return html`
+      <svg class="threat-q" width="${d}" height="${d}" viewBox="-10 -10 20 20" style="left: ${(s - d) / 2}px; top: ${(s - d) / 2}px;">
+        <circle r="9" fill="${THREAT_CASING}" stroke="${THREAT_INK}" stroke-width="1.4"></circle>
+        <text y="5" text-anchor="middle" font-size="14" font-weight="700" font-family="sans-serif" fill="${THREAT_INK}">?</text>
+      </svg>`;
+  }
+
+  /**
    * The pill's arrow (D4a-pill): its frame is a square as wide as the pill, centred on it and turned as the disc's;
    * the arrow sits on the stadium's outer edge along the bearing (pillEdgePx), not on a circle. Colours as the
    * disc's arrow. Nothing without an angle.
@@ -1072,6 +1170,22 @@ export default class MapCardEntityMarker extends LitElement {
       }
       .marker.picture {
         overflow: hidden;
+      }
+      /* A threat's overlay (util/Threat.js): over the icon's box, beside the clipped disc, no pointer. */
+      .threat-overlay {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .threat-x, .threat-lost, .threat-q {
+        position: absolute;
+        overflow: visible;
+      }
+      .threat-x {
+        left: 0;
+        top: 0;
       }
       /* D4a-picture: a bare picture is not clipped, so its tag, delay and
          pulse outside the marker show. */
