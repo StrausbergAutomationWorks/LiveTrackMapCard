@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@jest/globals";
 import { MARKER_STATES, THREAT_LAYER, arrowAttributeFor, threatLook } from "./Threat.js";
 
-// 06_MAP_CONTRACT.md D4a-state, D2 `course_source`, D10 `air_warfare` (2026-12-03).
-const NONE = { state: "", "no-course": "", "course-presumed": "", "picture-arrow": "" };
+// 06_MAP_CONTRACT.md D4a-state, D2 `course_source`, D10 `air_warfare` (2026-12-03; decided 18:00: an arrow only for a
+// presumed course, the picture turning to a reported one).
+const NONE = { state: "", "no-course": "", "picture-arrow": "" };
 
 describe("threatLook", () => {
   it("nothing for an ordinary entity, picture or not", () => {
     expect(threatLook({}, true)).toEqual(NONE);
-    expect(threatLook({ map_layer: "air", course_deg: 90 }, true)).toEqual(NONE);
+    expect(threatLook({ map_layer: "air", course_deg: 90, course_source: "presumed" }, true)).toEqual(NONE);
     expect(threatLook(null, false)).toEqual(NONE);
     expect(threatLook(undefined, true)).toEqual(NONE);
   });
@@ -26,20 +27,21 @@ describe("threatLook", () => {
     for (const v of ["true", 1, "yes", false, null]) expect(threatLook({ course_unknown: v }, true)["no-course"]).toBe("");
   });
 
-  it("course_source presumed, exactly", () => {
-    expect(threatLook({ course_source: "presumed" }, true)["course-presumed"]).toBe("true");
-    for (const v of ["reported", "Presumed", true, ""]) expect(threatLook({ course_source: v }, true)["course-presumed"]).toBe("");
-  });
-
-  it("the arrow: a picture on the air_warfare layer, with a course, not down", () => {
+  it("the arrow: a picture on the air_warfare layer with a PRESUMED course, not down", () => {
     expect(THREAT_LAYER).toBe("air_warfare");
-    const t = { map_layer: "air_warfare" };
+    const t = { map_layer: "air_warfare", course_source: "presumed" };
     expect(threatLook(t, true)["picture-arrow"]).toBe("true");
     expect(threatLook({ ...t, marker_state: "lost" }, true)["picture-arrow"]).toBe("true");
     expect(threatLook(t, false)["picture-arrow"]).toBe("");
-    expect(threatLook({ map_layer: "air" }, true)["picture-arrow"]).toBe("");
+    expect(threatLook({ ...t, map_layer: "air" }, true)["picture-arrow"]).toBe("");
     expect(threatLook({ ...t, course_unknown: true }, true)["picture-arrow"]).toBe("");
     expect(threatLook({ ...t, marker_state: "eliminated" }, true)["picture-arrow"]).toBe("");
+  });
+
+  it("a reported course, or any other course_source, has no arrow: the picture turns to it", () => {
+    for (const v of ["reported", "Presumed", "derived", true, "", undefined]) {
+      expect(threatLook({ map_layer: "air_warfare", course_source: v }, true)["picture-arrow"]).toBe("");
+    }
   });
 });
 

@@ -42,7 +42,7 @@ describe('the marker element of a threat', () => {
   it('carries its look', () => {
     const out = html(makeEntity({ marker_state: 'lost', course_source: 'presumed' }).entity);
     expect(out).toContain('state="lost"');
-    expect(out).toContain('course-presumed="true"');
+    expect(out).not.toContain('course-presumed');
     expect(out).toContain('picture-arrow="true"');
     expect(out).toContain('no-course=""');
   });
@@ -50,6 +50,10 @@ describe('the marker element of a threat', () => {
   it('its arrow is its course_deg, unless the dashboard names an attribute', () => {
     expect(html(makeEntity().entity)).toContain('arrow="120"');
     expect(html(makeEntity({ heading_deg: 300 }, { arrowAttribute: 'heading_deg' }).entity)).toContain('arrow="300"');
+  });
+
+  it('a reported course: no arrow on the marker (the picture turns to it)', () => {
+    expect(html(makeEntity({ course_source: 'reported' }).entity)).toContain('picture-arrow=""');
   });
 
   it('an aircraft is untouched: no arrow, no look', () => {
@@ -83,7 +87,7 @@ describe('a changed look is written in place, never a rebuild', () => {
   const calls = (el, n) => el.setAttribute.mock.calls.filter(([k]) => k === n);
 
   it('lost, then eliminated: the state and the arrow follow', async () => {
-    const { entity, attributes, el, createSpy } = withLiveMarker({});
+    const { entity, attributes, el, createSpy } = withLiveMarker({ course_source: 'presumed' });
     attributes.marker_state = 'lost';
     await entity.update();
     expect(calls(el, 'state')).toEqual([['state', 'lost']]);
@@ -97,7 +101,7 @@ describe('a changed look is written in place, never a rebuild', () => {
   it('nothing changed, nothing written', async () => {
     const { entity, el } = withLiveMarker({ course_source: 'presumed' });
     await entity.update();
-    for (const n of ['state', 'no-course', 'course-presumed', 'picture-arrow']) expect(calls(el, n)).toEqual([]);
+    for (const n of ['state', 'no-course', 'picture-arrow']) expect(calls(el, n)).toEqual([]);
   });
 
   it('the ring follows the attribute: drawn, then gone', async () => {

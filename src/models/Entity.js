@@ -1264,7 +1264,7 @@ export default class Entity {
   /**
    * A threat's look (06_MAP_CONTRACT.md D4a-state, D2 `course_source`; util/Threat.js): its state, its "?" and its
    * course arrow, as marker attributes.
-   * @returns {{state: string, "no-course": string, "course-presumed": string, "picture-arrow": string}}
+   * @returns {{state: string, "no-course": string, "picture-arrow": string}}
    */
   get threatLook() {
     return threatLook(this.attributes, Boolean(this.markerPicture));
@@ -1962,7 +1962,6 @@ export default class Entity {
             pulse="${attr(late["pulse"])}"
             state="${attr(threat["state"])}"
             no-course="${attr(threat["no-course"])}"
-            course-presumed="${attr(threat["course-presumed"])}"
             picture-arrow="${attr(threat["picture-arrow"])}"
             style="${attr(this.config.css)}"
             size="${attr(this.config.size)}"

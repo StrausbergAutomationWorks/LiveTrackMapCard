@@ -1,12 +1,13 @@
 // Threats in flight on the shared map: their status and course on the picture (06_MAP_CONTRACT.md D2
-// `course_source`, D4a-state, D10 `air_warfare`; added 2026-12-03). The emitter sends what it knows; the card
-// decides the look:
+// `course_source`, D4a-state, D10 `air_warfare`; added 2026-12-03, changed 2026-12-03 18:00). The emitter
+// sends what it knows; the card decides the look:
 //
-// * `marker_state` `eliminated`: an X over the picture. `lost`: the picture faded, a signal-lost badge.
-// * `course_unknown: true` (only a JSON true): a "?" over the picture, which is not turned.
-// * A picture on the `air_warfare` layer carries its course as an arrow outside its disc (a picture is clipped to
-//   its disc and turns itself, so the card's ordinary arrow is never drawn on one); `course_source: "presumed"`
-//   draws that arrow faded with a dashed edge.
+// * `marker_state` `eliminated`: an X over the picture. `lost`: a signal-lost badge. The card does NOT fade a lost
+//   picture: the emitter sends a faded one, its outline at full strength, so even a lost icon reads on any map.
+// * `course_unknown: true` (only a JSON true): a "?" over the picture.
+// * A reported course has no arrow: the picture turns to it (the dashboard's `rotation_attribute`). A presumed
+//   course (`course_source: "presumed"`) on the `air_warfare` layer gets a HOLLOW arrow, outline only, outside the
+//   disc (a picture is clipped to its disc, so the card's ordinary arrow is never drawn on one).
 //
 // A marker with any of these is drawn in the DOM, never on the canvas (CanvasMarkerLayer.isPlain).
 
@@ -14,11 +15,12 @@
 export const THREAT_LAYER = "air_warfare";
 /** D4a-state's values; anything else is no state. */
 export const MARKER_STATES = Object.freeze(["eliminated", "lost"]);
-/** How faded a lost marker's picture is (decided 2026-12-02 21:35: "about 40% opacity"). */
-export const LOST_OPACITY = 0.4;
-/** A presumed course's arrow (decided 2026-11-29 00:07: "look different than one with an actual course"). */
-export const PRESUMED_ARROW_OPACITY = 0.55;
-export const PRESUMED_ARROW_DASH = "1.6 1.1";
+/** The signal-lost badge: this share of the marker across, never under the floor (decided 18:00: "readable at map size"). */
+export const LOST_BADGE_SCALE = 0.6;
+export const LOST_BADGE_MIN = 18;
+/** The presumed course's hollow arrow: the ink's and the white casing's widths, in the arrow's 10-unit box. */
+export const HOLLOW_LINE = 1.0;
+export const HOLLOW_CASING = 2.2;
 /** The overlays' ink and casing: dark on a white edge, readable on any tile and on any icon colour. */
 export const THREAT_INK = "#1B1B1B";
 export const THREAT_CASING = "#FFFFFF";
@@ -28,7 +30,7 @@ export const THREAT_CASING = "#FFFFFF";
  * other marker attribute (Entity.createMapMarker writes them, MapCardEntityMarker reads them).
  * @param {object} attrs the entity's attributes
  * @param {boolean} hasPicture whether the marker draws a picture
- * @returns {{state: string, "no-course": string, "course-presumed": string, "picture-arrow": string}}
+ * @returns {{state: string, "no-course": string, "picture-arrow": string}}
  */
 export function threatLook(attrs, hasPicture) {
   const a = attrs && typeof attrs === "object" ? attrs : {};
@@ -37,9 +39,9 @@ export function threatLook(attrs, hasPicture) {
   return {
     state,
     "no-course": noCourse ? "true" : "",
-    "course-presumed": a.course_source === "presumed" ? "true" : "",
-    // No arrow without a course, and none on a target that is down.
-    "picture-arrow": hasPicture && a.map_layer === THREAT_LAYER && !noCourse && state !== "eliminated" ? "true" : "",
+    // Only a presumed course; none without a course, and none on a target that is down.
+    "picture-arrow": hasPicture && a.map_layer === THREAT_LAYER && a.course_source === "presumed" && !noCourse
+      && state !== "eliminated" ? "true" : "",
   };
 }
 
