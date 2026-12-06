@@ -131,6 +131,9 @@ describe("the canvas", () => {
     expect(isPlain({ ...plain, state: "eliminated" })).toBe(false);
     expect(isPlain({ ...plain, "no-course": "true" })).toBe(false);
     expect(isPlain({ ...plain, "picture-arrow": "true" })).toBe(false);
+    // D4k (2026-12-06): a fade is set on the DOM marker
+    expect(isPlain({ ...plain, fade: "true" })).toBe(false);
+    expect(isPlain({ ...plain, fade: "" })).toBe(isPlain(plain));
     expect(isPlain({ ...plain, state: "", "no-course": "", "picture-arrow": "" })).toBe(true);
   });
 });

@@ -12,7 +12,8 @@ import { escapeHtml } from "./Html.js";
  *   `warning_list_title`, else the entity's friendly name.
  * - One box per publisher, at the top centre of the map, collapsed to its name and count. It opens while the
  *   pointer is over it and stays open after a click until the next click. Each row counts down to its arrival, then
- *   reads "time passed" until the publisher drops it. The rows are re-counted every second while the box has any;
+ *   reads "time passed" until the publisher drops it; a row with a `value` in place of an arrival shows that text
+ *   (D4j as amended 2026-12-06), after the timed rows. The rows are re-counted every second while the box has any;
  *   the entity's state is never touched.
  * - No publisher, an empty list, or the entity unavailable: no box.
  */
@@ -21,25 +22,30 @@ export const BOX_CLASS = "ltmc-warning-box";
 export const TICK_MS = 1000;
 
 /**
- * The usable rows of a `warning_list`, soonest first: a title and a parseable arrival. Anything else is skipped.
+ * The usable rows of a `warning_list`: a title and a parseable arrival, soonest first, then (D4j as amended
+ * 2026-12-06) rows that carry a `value` string in place of an arrival, in the publisher's order. A row with both
+ * counts down. Anything else is skipped.
  * @param {*} list
- * @returns {{title: string, kind: string, sources: string, at: number}[]}
+ * @returns {{title: string, kind: string, sources: string, at: ?number, value: ?string}[]}
  */
 export function warningRows(list) {
   if (!Array.isArray(list)) return [];
-  const out = [];
+  const timed = [], untimed = [];
   for (const it of list) {
     if (!it || typeof it !== "object" || typeof it.title !== "string" || it.title.trim() === "") continue;
     const at = typeof it.arrival_at === "string" ? Date.parse(it.arrival_at) : NaN;
-    if (!Number.isFinite(at)) continue;
-    out.push({
+    const value = typeof it.value === "string" && it.value.trim() !== "" ? it.value.trim() : null;
+    if (!Number.isFinite(at) && value === null) continue;
+    const row = {
       title: it.title.trim(),
       kind: typeof it.kind === "string" ? it.kind : "",
       sources: typeof it.sources === "string" ? it.sources : "",
-      at,
-    });
+      at: Number.isFinite(at) ? at : null,
+      value: Number.isFinite(at) ? null : value,
+    };
+    (row.at !== null ? timed : untimed).push(row);
   }
-  return out.sort((a, b) => a.at - b.at || a.title.localeCompare(b.title));
+  return [...timed.sort((a, b) => a.at - b.at || a.title.localeCompare(b.title)), ...untimed];
 }
 
 /**
@@ -157,7 +163,7 @@ export class WarningBox {
     const now = this.now();
     const head = `<div class="ltmc-warning-head"><b>${escapeHtml(b.pub.name)}</b> (${b.pub.rows.length})</div>`;
     const rows = open ? b.pub.rows.map((r) => {
-      const left = countdown(r.at, now);
+      const left = r.at !== null ? countdown(r.at, now) : r.value;
       const sub = [r.kind, r.sources].filter((x) => x).map(escapeHtml).join(" · ");
       return `<div class="ltmc-warning-row"><b>${escapeHtml(r.title)}</b> <span class="ltmc-warning-left">${escapeHtml(left)}</span>` +
         (sub ? `<div class="ltmc-warning-sub" style="font-size: 11px; color: #555;">${sub}</div>` : "") + "</div>";

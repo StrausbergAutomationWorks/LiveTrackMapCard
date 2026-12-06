@@ -3,7 +3,7 @@ import { MARKER_STATES, THREAT_LAYER, arrowAttributeFor, threatLook } from "./Th
 
 // 06_MAP_CONTRACT.md D4a-state, D2 `course_source`, D10 `air_warfare` (2026-12-03; decided 18:00: an arrow only for a
 // presumed course, the picture turning to a reported one).
-const NONE = { state: "", "no-course": "", "picture-arrow": "" };
+const NONE = { state: "", "no-course": "", "picture-arrow": "", fade: "" };
 
 describe("threatLook", () => {
   it("nothing for an ordinary entity, picture or not", () => {
@@ -41,6 +41,17 @@ describe("threatLook", () => {
   it("a reported course, or any other course_source, has no arrow: the picture turns to it", () => {
     for (const v of ["reported", "Presumed", "derived", true, "", undefined]) {
       expect(threatLook({ map_layer: "air_warfare", course_source: v }, true)["picture-arrow"]).toBe("");
+    }
+  });
+});
+
+describe("fade (D4k, 2026-12-06)", () => {
+  it("a valid marker_fade keeps the marker in the DOM; anything else does not", () => {
+    const f = { from: "2027-01-15T08:05:00Z", until: "2027-01-15T09:00:00Z", min: 0.2 };
+    expect(threatLook({ marker_fade: f }, true).fade).toBe("true");
+    expect(threatLook({ marker_fade: f }, false).fade).toBe("true");
+    for (const v of [null, "x", { ...f, min: 2 }, { ...f, until: "2027-01-15T08:00:00Z" }, { from: f.from }]) {
+      expect(threatLook({ marker_fade: v }, true).fade).toBe("");
     }
   });
 });

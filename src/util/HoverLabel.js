@@ -33,6 +33,9 @@
  * One name alone reads "From <name>" or "To <name>". An unknown route_source
  * says nothing rather than guess.
  *
+ * With no route and no next stop, the names alone make the second line
+ * (D4b, 2026-12-06): "Alpha Field → Bravo Town", the missing side blank.
+ *
  * Last, a photo with its credit when the entity publishes `marker_photo`
  * (06_MAP_CONTRACT.md D4g, backlog 346; Lee 2026-11-16): MarkerExtras.js.
  */
@@ -135,9 +138,26 @@ export function detailLine(a, nowMs) {
     return n < 1 ? `${route} arriving` : `${route} in ${minutesText(n)}`;
   }
   const station = text(a?.next_stop);
-  if (!station) return null;            // a time with no station says nothing
+  if (!station) return routeNamesText(a);   // a time with no station says nothing
   if (n === null) return `Next: ${station}`;
   return n < 1 ? `Arriving ${station}` : `${station} in ${minutesText(n)}`;
+}
+
+/** Between where an object came from and where it is heading (D4b, 2026-12-06). */
+export const ROUTE_ARROW = " → ";
+
+/**
+ * The second line from names alone, after a route and a next stop in precedence (06_MAP_CONTRACT.md D4b, added
+ * 2026-12-06): `origin_name → destination_name`, the missing side left blank ("→ Bravo Town", "Alpha Field →"),
+ * or null with neither. Feed text, escaped by the caller.
+ * @param {object} a attributes
+ * @returns {string|null}
+ */
+export function routeNamesText(a) {
+  const o = text(a?.origin_name);
+  const d = text(a?.destination_name);
+  if (!o && !d) return null;
+  return `${o ?? ""}${ROUTE_ARROW}${d ?? ""}`.trim();
 }
 
 /** Between the flight and its agency or list status: a space, U+00B7 MIDDLE DOT, a space (Lee 2026-10-25). */

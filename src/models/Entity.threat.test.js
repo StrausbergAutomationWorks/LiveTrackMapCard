@@ -121,4 +121,36 @@ describe('a changed look is written in place, never a rebuild', () => {
     entity.remove();
     expect(rm).toHaveBeenCalled();
   });
+
+  // D4k (2026-12-06): the trail, the destination line and the fade follow the attributes.
+  it('the lines are synced on every update, with the attributes as they are', async () => {
+    const { entity, attributes } = withLiveMarker({});
+    const sync = jest.spyOn(entity._lines, 'sync').mockImplementation(() => {});
+    attributes.marker_trail = [[49.9, 29.9]];
+    await entity.update();
+    expect(sync).toHaveBeenLastCalledWith(entity.map, entity.marker, attributes);
+    expect(sync.mock.lastCall[2].marker_trail).toEqual([[49.9, 29.9]]);
+  });
+
+  it('removing or hiding the entity removes its lines', () => {
+    const a = withLiveMarker({});
+    const rm = jest.spyOn(a.entity._lines, 'remove');
+    a.entity.remove();
+    expect(rm).toHaveBeenCalled();
+    const b = withLiveMarker({});
+    const rm2 = jest.spyOn(b.entity._lines, 'remove');
+    b.entity.hide();
+    expect(rm2).toHaveBeenCalled();
+  });
+
+  it('a fade is written on the marker element, which keeps it in the DOM', async () => {
+    const fade = { from: '2027-01-15T08:05:00Z', until: '2027-01-15T09:00:00Z', min: 0.2 };
+    expect(html(makeEntity({ marker_fade: fade }).entity)).toContain('fade="true"');
+    expect(html(makeEntity().entity)).toContain('fade=""');
+    const { entity, attributes, el } = withLiveMarker({});
+    jest.spyOn(entity._lines, 'sync').mockImplementation(() => {});
+    attributes.marker_fade = fade;
+    await entity.update();
+    expect(calls(el, 'fade')).toEqual([['fade', 'true']]);
+  });
 });

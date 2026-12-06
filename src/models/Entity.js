@@ -20,6 +20,7 @@ import { cullMarker } from "../markers/MarkerCull.js";
 import { bandMarker, placement } from "../markers/MarkerPlacement.js";
 import { arrowAttributeFor, threatLook } from "../util/Threat.js";
 import { ConfidenceRing, ringRadius } from "../util/ConfidenceRing.js";
+import { MarkerLines } from "../util/MarkerLines.js";
 
 /**
  * The custom element every marker is built from. index.js registers it under
@@ -278,6 +279,13 @@ export default class Entity {
    * @type {ConfidenceRing}
    */
   _ring = new ConfidenceRing();
+  /**
+   * The trail, the destination line and the fade (D4k `marker_trail`, `marker_destination`, `marker_fade`;
+   * util/MarkerLines.js).
+   * @private
+   * @type {MarkerLines}
+   */
+  _lines = new MarkerLines();
   /**
    * The threat look (util/Threat.js) the marker element was last given.
    * @private
@@ -797,6 +805,7 @@ export default class Entity {
     this.historyManager.setup();
     this.circle.setup();
     this._syncRing();
+    this._syncLines();
     this.geoJson.setup();
   }
 
@@ -991,6 +1000,7 @@ export default class Entity {
     }
     this.circle.remove();
     this._ring.remove();
+    this._lines.remove();
     this.geoJson.remove();
     this.historyManager.remove({ unsubscribe: unsubscribeHistory });
     this._removeTrack();
@@ -1009,6 +1019,7 @@ export default class Entity {
    */
   hide(clusterGroup = null) {
     this._removeTrack();
+    this._lines.remove();
     if (!this.marker) return;
     this._settleSlide();
     this._stopTooltipClock();
@@ -1087,6 +1098,7 @@ export default class Entity {
     this.historyManager.update();
     this.circle.update();
     this._syncRing();
+    this._syncLines();
     this.geoJson.update();
     this._growTrack();
   }
@@ -1293,6 +1305,18 @@ export default class Entity {
       this._ring.sync(this.map, this.marker, ringRadius(this.attributes));
     } catch (e) {
       Logger.error("[Entity] uncertainty ring failed for " + this.id, e);
+    }
+  }
+
+  /**
+   * Draw, move or remove the trail and the destination line, and set the fade (D4k), for the current marker.
+   * @private
+   */
+  _syncLines() {
+    try {
+      this._lines.sync(this.map, this.marker, this.attributes);
+    } catch (e) {
+      Logger.error("[Entity] trail or fade failed for " + this.id, e);
     }
   }
 
@@ -1963,6 +1987,7 @@ export default class Entity {
             state="${attr(threat["state"])}"
             no-course="${attr(threat["no-course"])}"
             picture-arrow="${attr(threat["picture-arrow"])}"
+            fade="${attr(threat["fade"])}"
             style="${attr(this.config.css)}"
             size="${attr(this.config.size)}"
             extra-css-classes="${attr(extraCssClasses)}"

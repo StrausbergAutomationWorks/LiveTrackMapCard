@@ -16,8 +16,17 @@ describe("warningRows", () => {
     const rows = warningRows([item("B", 90), item("A", 30), { title: "", arrival_at: iso(T0) }, { title: "C", arrival_at: "soon" },
       { title: "D" }, null, "x", item("E", 30, { kind: 5, sources: null })]);
     expect(rows.map((r) => r.title)).toEqual(["A", "E", "B"]);
-    expect(rows[1]).toEqual({ title: "E", kind: "", sources: "", at: T0 + 30000 });
+    expect(rows[1]).toEqual({ title: "E", kind: "", sources: "", at: T0 + 30000, value: null });
     expect(warningRows("x")).toEqual([]);
+  });
+
+  it("D4j as amended 2026-12-06: a `value` in place of an arrival, after the timed rows, in the publisher's order", () => {
+    const rows = warningRows([{ title: "Gamma", value: "12" }, item("Timed", 30), { title: "Alpha", value: "3" },
+      { title: "Blank", value: "  " }, { title: "Number", value: 5 }, { ...item("Both", 60), value: "9" }]);
+    expect(rows.map((r) => [r.title, r.at === null ? r.value : "timed"])).toEqual(
+      [["Timed", "timed"], ["Both", "timed"], ["Gamma", "12"], ["Alpha", "3"]]);
+    expect(rows[1].value).toBeNull();
+    expect(rows[2]).toEqual({ title: "Gamma", kind: "", sources: "", at: null, value: "12" });
   });
 });
 
@@ -115,6 +124,17 @@ describe("the box", () => {
     expect(boxes()).toHaveLength(1);
     w.render({ states: {} });
     expect(boxes()).toHaveLength(0);
+  });
+
+  it("a value row shows its value, escaped, and never a countdown", () => {
+    const w = make();
+    w.render({ states: states([{ title: "Gamma", value: "12" }, { title: "Delta", value: "<i>3</i>" }], { warning_list_title: "Reached" }) });
+    expect(boxes()[0].textContent).toContain("Reached (2)");
+    boxes()[0].click();
+    expect(boxes()[0].textContent).toContain("Gamma 12");
+    expect(boxes()[0].textContent).toContain("Delta <i>3</i>");
+    expect(boxes()[0].querySelector("i")).toBeNull();
+    expect(boxes()[0].textContent).not.toContain(PASSED_TEXT);
   });
 
   it("text from the entity is escaped", () => {

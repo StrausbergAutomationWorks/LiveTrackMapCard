@@ -292,3 +292,32 @@ describe('escapeHtml', () => {
     expect(escapeHtml(null)).toBe('');
   });
 });
+
+// D4b as amended 2026-12-06: with no route and no next stop, the names alone make the second line.
+describe('names alone: origin → destination', () => {
+  it('both, one side blank, or none', async () => {
+    const { routeNamesText, ROUTE_ARROW } = await import('./HoverLabel.js');
+    expect(ROUTE_ARROW).toBe(' → ');
+    expect(routeNamesText({ origin_name: 'Alpha Field', destination_name: 'Bravo Town' })).toBe('Alpha Field → Bravo Town');
+    expect(routeNamesText({ destination_name: 'Bravo Town' })).toBe('→ Bravo Town');
+    expect(routeNamesText({ origin_name: ' Alpha Field ' })).toBe('Alpha Field →');
+    expect(routeNamesText({ origin_name: '  ', destination_name: 5 })).toBeNull();
+    expect(routeNamesText(null)).toBeNull();
+  });
+
+  it('after a route and a next stop in precedence', () => {
+    const names = { origin_name: 'Alpha Field', destination_name: 'Bravo Town' };
+    expect(detailLine(names, NOW)).toBe('Alpha Field → Bravo Town');
+    expect(detailLine({ ...names, next_stop: 'Irving Park' }, NOW)).toBe('Next: Irving Park');
+    expect(detailLine(plane(names), NOW)).toBe('KPHX-KORD');
+    expect(detailLine({ ...names, route_check: 'implausible' }, NOW)).toBe(NEW_ROUTE_TEXT);
+    // a time with no station still says nothing of its own
+    expect(detailLine({ arrival_estimated_at: at(240) }, NOW)).toBeNull();
+  });
+
+  it('escaped in the box; the airport lines stay for a route only', () => {
+    const html = hoverHtml({ origin_name: '<b>A</b>', destination_name: 'Bravo Town' }, 'Thing', NOW);
+    expect(html).toBe('Thing<br>&lt;b&gt;A&lt;/b&gt; → Bravo Town');
+    expect(airportLines({ origin_name: 'Alpha Field', destination_name: 'Bravo Town' })).toEqual([]);
+  });
+});

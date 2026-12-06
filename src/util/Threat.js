@@ -9,7 +9,11 @@
 //   course (`course_source: "presumed"`) on the `air_warfare` layer gets a HOLLOW arrow, outline only, outside the
 //   disc (a picture is clipped to its disc, so the card's ordinary arrow is never drawn on one).
 //
+// * `marker_fade` (D4k, 2026-12-06): the marker's opacity is set from two instants (util/MarkerLines.js), which
+//   only a DOM marker can take.
+//
 // A marker with any of these is drawn in the DOM, never on the canvas (CanvasMarkerLayer.isPlain).
+import { fadeOf } from "./MarkerLines.js";
 
 /** D10's layer for threats in flight and their carriers. */
 export const THREAT_LAYER = "air_warfare";
@@ -30,7 +34,7 @@ export const THREAT_CASING = "#FFFFFF";
  * other marker attribute (Entity.createMapMarker writes them, MapCardEntityMarker reads them).
  * @param {object} attrs the entity's attributes
  * @param {boolean} hasPicture whether the marker draws a picture
- * @returns {{state: string, "no-course": string, "picture-arrow": string}}
+ * @returns {{state: string, "no-course": string, "picture-arrow": string, fade: string}}
  */
 export function threatLook(attrs, hasPicture) {
   const a = attrs && typeof attrs === "object" ? attrs : {};
@@ -42,6 +46,8 @@ export function threatLook(attrs, hasPicture) {
     // Only a presumed course; none without a course, and none on a target that is down.
     "picture-arrow": hasPicture && a.map_layer === THREAT_LAYER && a.course_source === "presumed" && !noCourse
       && state !== "eliminated" ? "true" : "",
+    // A fade from two instants: kept in the DOM, where its opacity can be set.
+    fade: fadeOf(a.marker_fade) ? "true" : "",
   };
 }
 

@@ -14,8 +14,8 @@ const noop = jest.fn();
 const ID = 'geo_location.vessel_1';
 const HOSTILE = 'x" onmouseover="alert(1)" a=\'<img src=x onerror=alert(2)><b>bold</b>&amp;&#39;';
 // 39 since 2026-12-03: state, no-course, picture-arrow (a threat's look, util/Threat.js; course-presumed came
-// and went the same day, decided 18:00).
-const ATTRS = 39;
+// and went the same day, decided 18:00). 40 since 2026-12-06: fade (D4k, util/MarkerLines.js).
+const ATTRS = 40;
 
 /**
  * @param {object} [opts]
