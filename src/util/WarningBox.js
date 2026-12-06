@@ -20,6 +20,10 @@ import { escapeHtml } from "./Html.js";
 export const PASSED_TEXT = "time passed";
 export const BOX_CLASS = "ltmc-warning-box";
 export const TICK_MS = 1000;
+/** Where the first box sits, the gap between boxes, and the height used when a box has none yet (not laid out). */
+export const BOX_TOP_PX = 10;
+export const BOX_GAP_PX = 6;
+export const BOX_MIN_HEIGHT_PX = 28;
 
 /**
  * The usable rows of a `warning_list`: a title and a parseable arrival, soonest first, then (D4j as amended
@@ -111,7 +115,7 @@ export class WarningBox {
         this.boxes.delete(id);
       }
     }
-    pubs.forEach((pub, i) => {
+    pubs.forEach((pub) => {
       let b = this.boxes.get(pub.id);
       if (!b) {
         b = { el: this._make(pub.id), pinned: false, hover: false, pub };
@@ -119,10 +123,25 @@ export class WarningBox {
         this.boxes.set(pub.id, b);
       }
       b.pub = pub;
-      b.el.style.top = `${10 + i * 34}px`;
       this._draw(b);
     });
+    this._order = pubs.map((p) => p.id);
+    this._layout();
     this._tick();
+  }
+
+  /**
+   * Stack the boxes down from the top, each under the one above at its drawn height, so an opened box is never
+   * covered by the next (two publishers since 2026-12-06; they sat 34 px apart before).
+   */
+  _layout() {
+    let y = BOX_TOP_PX;
+    for (const id of this._order ?? []) {
+      const b = this.boxes.get(id);
+      if (!b) continue;
+      b.el.style.top = `${y}px`;
+      y += (b.el.offsetHeight || BOX_MIN_HEIGHT_PX) + BOX_GAP_PX;
+    }
   }
 
   _make(id) {
@@ -146,6 +165,7 @@ export class WarningBox {
     if (!b) return;
     Object.assign(b, change);
     this._draw(b);
+    this._layout();
     this._tick();
   }
 

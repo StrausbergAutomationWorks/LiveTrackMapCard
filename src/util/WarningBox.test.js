@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import L from "leaflet";
-import { BOX_CLASS, PASSED_TEXT, TICK_MS, WarningBox, countdown, warningPublishers, warningRows } from "./WarningBox.js";
+import { BOX_CLASS, BOX_GAP_PX, BOX_MIN_HEIGHT_PX, BOX_TOP_PX, PASSED_TEXT, TICK_MS, WarningBox, countdown, warningPublishers,
+  warningRows } from "./WarningBox.js";
 
 // 06_MAP_CONTRACT.md D4j `warning_list` (2026-12-03): the countdown box at the top of the map.
 const T0 = Date.parse("2027-01-15T08:00:00Z");
@@ -135,6 +136,20 @@ describe("the box", () => {
     expect(boxes()[0].textContent).toContain("Delta <i>3</i>");
     expect(boxes()[0].querySelector("i")).toBeNull();
     expect(boxes()[0].textContent).not.toContain(PASSED_TEXT);
+  });
+
+  it("two boxes stack by their drawn height: an opened box is never covered by the next", () => {
+    const w = make();
+    const two = { ...states([item("Missile two", 60)]),
+      "sensor.reached": { state: "1", attributes: { warning_list_title: "Reached", warning_list: [{ title: "Gamma", value: "2" }] } } };
+    w.render({ states: two });
+    const [first, second] = boxes();
+    expect(first.dataset.publisher).toBe("sensor.ballistics");
+    expect(first.style.top).toBe(`${BOX_TOP_PX}px`);
+    expect(second.style.top).toBe(`${BOX_TOP_PX + BOX_MIN_HEIGHT_PX + BOX_GAP_PX}px`);
+    Object.defineProperty(first, "offsetHeight", { configurable: true, get: () => 120 });
+    first.click();
+    expect(second.style.top).toBe(`${BOX_TOP_PX + 120 + BOX_GAP_PX}px`);
   });
 
   it("text from the entity is escaped", () => {
