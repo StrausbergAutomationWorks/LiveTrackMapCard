@@ -24,7 +24,9 @@ export { infoOf, infoHtml, escapeHtml, INFO_POPUP, INFO_TITLE_MAX, INFO_TEXT_MAX
  * replaces the file's for that key (amended 2026-11-25); every other shape
  * stays non-interactive. A key's geometry in the file
  * may be a line, drawn as a `polygons` line is (backlog 363). A publisher may
- * start its checkbox unticked with `layer_default: "off"` (backlog 363).
+ * start its checkbox unticked with `layer_default: "off"` (backlog 363). An
+ * event's style may carry `outline`, the colour its areas are stroked in, apart
+ * from the fill (amended 2026-12-07); lines ignore it.
  */
 
 /** A clickable line is answered this many px wide, whatever its drawn weight (backlog 363). */
@@ -175,19 +177,31 @@ export function parseFileLineStyle(input) {
 }
 
 /**
- * Colour and priority for one event (D12 rule 8), and its optional `casing`:
- * a colour drawn beneath a line, CASING_PX either side (D12 as amended for D15).
+ * @param {*} v
+ * @returns {?string} v when it is a `#RRGGBB` colour, else null
+ */
+function hexColour(v) {
+  return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : null;
+}
+
+/**
+ * Colour and priority for one event (D12 rule 8), its optional `casing`: a
+ * colour drawn beneath a line, CASING_PX either side (D12 as amended for D15),
+ * and its optional `outline`: the colour an AREA is stroked in, filled in
+ * `color` (D12 as amended 2026-12-07). Each is kept only when `#RRGGBB`, and
+ * both go with the event's own style when that falls to UNKNOWN_STYLE.
  * @param {string} event
  * @param {object} styles the publisher's `styles`
- * @returns {{color: string, priority: number, casing?: string}}
+ * @returns {{color: string, priority: number, casing?: string, outline?: string}}
  */
 export function styleFor(event, styles) {
   const s = isPlainObject(styles) ? styles[event] : undefined;
-  const color = isPlainObject(s) && typeof s.color === "string" && /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : null;
+  const color = isPlainObject(s) ? hexColour(s.color) : null;
   const priority = isPlainObject(s) && Number.isInteger(s.priority) ? s.priority : null;
   if (color === null || priority === null) return { ...UNKNOWN_STYLE };
-  const casing = typeof s.casing === "string" && /^#[0-9a-fA-F]{6}$/.test(s.casing) ? s.casing : null;
-  return casing ? { color, priority, casing } : { color, priority };
+  const casing = hexColour(s.casing);
+  const outline = hexColour(s.outline);
+  return { color, priority, ...(casing ? { casing } : {}), ...(outline ? { outline } : {}) };
 }
 
 const AREA_TYPES = new Set(["Polygon", "MultiPolygon"]);
@@ -523,7 +537,8 @@ export default class ShapeLayersService {
         style: () => (isLineItem
           ? { color: it.color, weight: lineWeight, opacity: lineOpacity, fill: false }
           : {
-            color: it.color,
+            // An area is stroked in its event's `outline` when sent, else in its fill's colour (D12 as amended 2026-12-07).
+            color: it.outline ?? it.color,
             fillColor: it.color,
             weight: this.style.weight,
             opacity: this.style.opacity,
