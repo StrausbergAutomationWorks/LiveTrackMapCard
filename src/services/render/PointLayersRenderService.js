@@ -328,8 +328,9 @@ export default class PointLayersService {
 
   /**
    * Opens the popup of the dot under a container point, the topmost publisher first. A clickable shape (D12) asks
-   * this on its own click, because the dots are drawn above the shapes and Leaflet stops a shape's click from
-   * reaching the map (Layer._openPopup: "prevent map click"). D19 rule 4 as amended 2026-11-24.
+   * this on its own click, because the dots are drawn above the shapes and a shape's click never reaches the map
+   * (the card stops it, as Leaflet's popup binding did). D19 rule 4 as amended 2026-11-24 and 2026-12-09: when a
+   * dot is there it answers INSTEAD of the shape (util/ClickOrder.js).
    * @param {?{x: number, y: number}} cp a container point
    * @returns {boolean} a dot was there and its popup opened
    */

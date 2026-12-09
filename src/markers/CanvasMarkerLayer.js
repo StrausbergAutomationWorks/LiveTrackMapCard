@@ -658,6 +658,21 @@ export const CanvasMarkerLayer = Renderer.extend({
     return null;
   },
 
+  /**
+   * A click that reached this canvas marker by its position, not through its DOM marker (a click on the bare map,
+   * or on a clickable shape drawn beneath it): it answers as its DOM marker would. With a click popup (D4e
+   * `marker_info`, D4g photos and links) the popup opens; otherwise its tap action.
+   * @param {CanvasMarker} it
+   */
+  _answer(it) {
+    if (it.dom.getPopup?.()) {
+      this.promote(it);
+      it.dom.openPopup?.();
+      return;
+    }
+    this._tap(it);
+  },
+
   _tap(it) {
     this.promote(it);
     const host = this._map.getContainer().getRootNode()?.host;
@@ -838,10 +853,23 @@ function onMapMove(e) {
 }
 
 /**
- * The map's click: tap the top canvas marker under the pointer. Bound to the map.
+ * Let the top canvas marker under a point answer a click (CanvasMarkerLayer._answer).
+ * @param {object} map
+ * @param {?object} pt layer point
+ * @returns {boolean} a canvas marker was there and answered
+ */
+export function answerAt(map, pt) {
+  if (!map || !pt) return false;
+  const it = topHit(map, pt);
+  if (!it) return false;
+  it.layer._answer(it);
+  return true;
+}
+
+/**
+ * The map's click: the top canvas marker under the pointer answers it. Bound to the map.
  * @param {{layerPoint: object}} e
  */
 function onMapClick(e) {
-  const it = topHit(this, e.layerPoint);
-  if (it) it.layer._tap(it);
+  answerAt(this, e.layerPoint);
 }

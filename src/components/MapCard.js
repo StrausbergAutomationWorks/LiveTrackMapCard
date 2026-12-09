@@ -18,6 +18,7 @@ import PluginsRenderService from '../services/render/PluginsRenderService.js';
 import GeoJsonRenderService from '../services/render/GeoJsonRenderService.js';
 import ShapeLayersService from '../services/render/ShapeLayersRenderService.js';
 import PointLayersService from '../services/render/PointLayersRenderService.js';
+import { answerOver } from '../util/ClickOrder.js';
 import RadarOverlayService from '../services/render/RadarOverlayService.js';
 import LightningOverlayService from '../services/render/LightningOverlayService.js';
 import CloudOverlayService from '../services/render/CloudOverlayService.js';
@@ -117,8 +118,9 @@ export default class MapCard extends LitElement {
     this.shapeLayersService = new ShapeLayersService(this.map, this._config.shapeLayers, this._config.shapeStyle, this.tileLayersService, { area: this._config.weatherArea });
     // Points on the map (D19): dots from a publisher's file, above the fills, below the markers.
     this.pointLayersService = new PointLayersService(this.map, this._config.pointLayers, this.tileLayersService, { area: this._config.weatherArea });
-    // A dot answers before a clickable shape under it: a shape's click never reaches the map (D19 rule 4).
-    this.shapeLayersService.pointsFirst = (cp) => this.pointLayersService?.openAt(cp) ?? false;
+    // A marker or a dot over a clickable shape answers its click alone; the shape stays shut (D12 as amended
+    // 2026-12-09, D19 rule 4 with it). A shape's click never reaches the map, so the shape asks.
+    this.shapeLayersService.over = (e) => answerOver(this.map, e, this.pointLayersService);
     // The weather radar overlay (D13): one layer, its own pane under the fills.
     this.radarOverlayService = new RadarOverlayService(this.map, this._config.weatherRadar, this.tileLayersService, { area: this._config.weatherArea });
     // Lightning (D14): its own pane right above the radar's.

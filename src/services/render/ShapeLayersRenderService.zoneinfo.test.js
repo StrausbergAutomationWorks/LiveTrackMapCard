@@ -138,14 +138,15 @@ describe("drawn: a zone with live text is clickable", () => {
     expect(svc.publishers.get("sensor.areas").group.layers[0].popup.html).toBe('<div class="ltmc-shape-info"><b>File A</b><br>From the file</div>');
   });
 
-  it("a clickable zone asks the points first, as every clickable shape does (D19 rule 4)", async () => {
+  it("a clickable zone asks what is over it, as every clickable shape does (D12 as amended 2026-12-09)", async () => {
     const svc = new ShapeLayersService({}, undefined, undefined, overlays(), { fetch: okFetch({ meta: {}, shapes: FILE.shapes }) });
-    svc.pointsFirst = jest.fn(() => false);
+    svc.over = jest.fn(() => false);
     svc.render(hassOf({ "sensor.areas": pub({ zone_info: { "area/c": { title: "C" } } }) }));
     await flush();
     const c = svc.publishers.get("sensor.areas").group.layers[2];
-    c.handlers.click({ containerPoint: { x: 7, y: 8 } });
-    expect(svc.pointsFirst).toHaveBeenCalledWith({ x: 7, y: 8 });
+    const e = { containerPoint: { x: 7, y: 8 } };
+    c.handlers.click(e);
+    expect(svc.over).toHaveBeenCalledWith(e);
   });
 
   it("before the file arrives no zone is drawn, live text or not", () => {

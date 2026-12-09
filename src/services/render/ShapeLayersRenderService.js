@@ -5,6 +5,7 @@ import { infoOf, infoHtml, INFO_POPUP } from "../../util/InfoPopup.js";
 import { geometryTouchesArea } from "../../util/WeatherArea.js";
 import { layerLabel } from "../../util/LayerLabel.js";
 import { layerShown } from "../../util/LayerDefault.js";
+import { trackOf, apiPath } from "../../util/TrackLine.js";
 
 export { infoOf, infoHtml, escapeHtml, INFO_POPUP, INFO_TITLE_MAX, INFO_TEXT_MAX } from "../../util/InfoPopup.js";
 
@@ -26,8 +27,19 @@ export { infoOf, infoHtml, escapeHtml, INFO_POPUP, INFO_TITLE_MAX, INFO_TEXT_MAX
  * may be a line, drawn as a `polygons` line is (backlog 363). A publisher may
  * start its checkbox unticked with `layer_default: "off"` (backlog 363). An
  * event's style may carry `outline`, the colour its areas are stroked in, apart
- * from the fill (amended 2026-12-07); lines ignore it.
+ * from the fill (amended 2026-12-07); lines ignore it. A publisher may name
+ * `zone_info_url`, a path under /api/ asked `<path>/<key>` on a click for a
+ * zone's text (amended 2026-12-08): the popup opens at once with the zone's
+ * event as its title and fills when the answer comes. A clickable shape
+ * answers only when no marker and no dot is under the pointer (amended
+ * 2026-12-09); when one is, that one answers and the shape stays shut.
  */
+
+/** A fetched zone text is kept this long per key; a click after that asks again (D12 as amended 2026-12-08). */
+export const ANSWER_MS = 60 * 1000;
+
+/** A zone key that may be put after `zone_info_url`: the path rule's characters, no empty segment. */
+const KEY_PATH = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
 
 /** A clickable line is answered this many px wide, whatever its drawn weight (backlog 363). */
 export const LINE_HIT_PX = 12;
@@ -214,6 +226,24 @@ function isArea(g) {
   return isPlainObject(g) && AREA_TYPES.has(g.type) && Array.isArray(g.coordinates);
 }
 
+/**
+ * A publisher's `zone_info_url` (D12 as amended 2026-12-08): a path under /api/ by D4h's rule (letters, digits,
+ * `_`, `-`, `/`; no empty segment; at most 200 characters). Anything else is no `zone_info_url`.
+ * @param {object} attributes
+ * @returns {?string}
+ */
+export function zoneInfoUrlOf(attributes) {
+  return trackOf(attributes?.zone_info_url);
+}
+
+/**
+ * @param {*} key a `zones` key
+ * @returns {boolean} it can follow `zone_info_url` in a request path as it is, its slashes unencoded
+ */
+export function askableKey(key) {
+  return typeof key === "string" && key.length <= 200 && KEY_PATH.test(key);
+}
+
 const LINE_TYPES = new Set(["LineString", "MultiLineString"]);
 
 /**
@@ -232,10 +262,15 @@ export function isLine(g) {
  * (both backlog 363). A valid entry in the publisher's live `zone_info` for
  * that key is carried instead, whole, never merged with the file's; an entry
  * that is not valid leaves the file's in force (D12 as amended 2026-11-25).
+ * Without a live entry, a valid `zone_info_url` makes the zone carry `ask`,
+ * `{url, key}`: its text is asked on a click, and the file's `info` is not
+ * used (D12 as amended 2026-12-08: live `zone_info` > `zone_info_url` > the
+ * file's `info`). A key whose characters cannot follow the path is asked
+ * nothing and keeps the file's.
  * @param {object} attributes the publisher's attributes
  * @param {?object} shapes the file's `shapes`, or null before it arrives
  * @param {?object} [infos] the file's `info`, `{key: {title, text}}`, or null
- * @returns {{items: {kind: string, key: ?string, event: string, geometry: object, color: string, priority: number, line?: boolean, info?: object}[], missing: string[]}}
+ * @returns {{items: {kind: string, key: ?string, event: string, geometry: object, color: string, priority: number, line?: boolean, info?: object, ask?: {url: string, key: string}}[], missing: string[]}}
  */
 export function buildDrawList(attributes, shapes, infos = null) {
   const items = [];
@@ -243,6 +278,8 @@ export function buildDrawList(attributes, shapes, infos = null) {
   const styles = attributes?.styles;
   // Live click text per key (D12 as amended 2026-11-25): it wins over the file's `info` for that key.
   const live = isPlainObject(attributes?.zone_info) ? attributes.zone_info : null;
+  // Click text asked on a click (D12 as amended 2026-12-08): below a live entry, above the file's `info`.
+  const url = zoneInfoUrlOf(attributes);
   if (isPlainObject(shapes) && isPlainObject(attributes?.zones)) {
     for (const key of Object.keys(attributes.zones).sort()) {
       const event = attributes.zones[key];
@@ -250,8 +287,10 @@ export function buildDrawList(attributes, shapes, infos = null) {
       const geometry = shapes[key];
       const line = isLine(geometry);
       if (!isArea(geometry) && !line) { missing.push(key); continue; }
-      const info = (live ? infoOf(live[key]) : null) ?? (isPlainObject(infos) ? infoOf(infos[key]) : null);
-      items.push({ kind: "zone", key, event, geometry, ...styleFor(event, styles), ...(line ? { line: true } : {}), ...(info ? { info } : {}) });
+      const liveInfo = live ? infoOf(live[key]) : null;
+      const ask = !liveInfo && url && askableKey(key) ? { url, key } : null;
+      const info = liveInfo ?? (ask ? null : (isPlainObject(infos) ? infoOf(infos[key]) : null));
+      items.push({ kind: "zone", key, event, geometry, ...styleFor(event, styles), ...(line ? { line: true } : {}), ...(info ? { info } : {}), ...(ask ? { ask } : {}) });
     }
   }
   const polygons = Array.isArray(attributes?.polygons) ? attributes.polygons : [];
@@ -292,11 +331,22 @@ export function fillOpacities(items, style) {
 const files = new Map();
 /** Keys already warned about as missing from their file, for the life of the page. */
 const warnedKeys = new Set();
+/**
+ * Zone texts asked on a click (D12 as amended 2026-12-08), by `<zone_info_url>/<key>`: one request per key, kept
+ * ANSWER_MS from when it was answered. `info` is null for a 404, an error or a malformed answer; `at` is null while
+ * the request is out, so a second click waits for it instead of asking again. Memory only.
+ * @type {Map<string, {at: ?number, info: ?{title: string, text: string}, promise: Promise}>}
+ */
+const answers = new Map();
+/** Asked paths already warned about (no answer, or a malformed one), for the life of the page (card SSOT 51). */
+const warnedAsks = new Set();
 
 /** For tests. */
 export function _resetShapeCache() {
   files.clear();
   warnedKeys.clear();
+  answers.clear();
+  warnedAsks.clear();
 }
 
 /**
@@ -318,6 +368,37 @@ export function infosOf(json) {
   return isPlainObject(json) && isPlainObject(json.info) ? json.info : null;
 }
 
+/**
+ * A zone's event as a popup's title, checked as an `info` title is (trimmed, at most INFO_TITLE_MAX).
+ * @param {string} event
+ * @returns {{title: string, text: string}}
+ */
+export function eventInfo(event) {
+  return infoOf({ title: event }) ?? { title: "", text: "" };
+}
+
+/**
+ * The request path for a zone asked on a click: `zone_info_url` without `/api/` (hass.callApi adds it), then the
+ * key as it is, its slashes NOT encoded (D12 as amended 2026-12-08).
+ * @param {{ask: {url: string, key: string}}} it
+ * @returns {string}
+ */
+export function askPath(it) {
+  return `${apiPath(it.ask.url)}/${it.ask.key}`;
+}
+
+/**
+ * A zone's popup: the answer when there is one, its title falling back to the zone's event (an answer may carry
+ * text alone); else the event alone.
+ * @param {{event: string}} it
+ * @param {?{title: string, text: string}} answer
+ * @returns {string}
+ */
+export function askedHtml(it, answer) {
+  if (!answer) return infoHtml(eventInfo(it.event));
+  return infoHtml({ title: answer.title || eventInfo(it.event).title, text: answer.text });
+}
+
 export default class ShapeLayersService {
   /**
    * @param {L.Map} map
@@ -335,8 +416,11 @@ export default class ShapeLayersService {
     this.fetch = deps.fetch ?? ((...a) => globalThis.fetch(...a));
     this.now = deps.now ?? (() => Date.now());
     this.area = deps.area ?? null;
-    /** Set by MapCard: opens the popup of a dot under a container point, returns whether it did (D19 rule 4). */
-    this.pointsFirst = deps.pointsFirst ?? null;
+    /**
+     * Set by MapCard: given a shape's click, lets a marker or a D19 dot under the pointer answer it, and returns
+     * whether one did. When one did, the shape stays shut (D12 as amended 2026-12-09; D19 rule 4 with it).
+     */
+    this.over = deps.over ?? null;
     this.hass = null;
     this.renderer = null;
     /** @type {Map<string, {group: object, url: ?string, state: ?object, fileStatus: ?string, drawn: number}>} */
@@ -528,11 +612,13 @@ export default class ShapeLayersService {
           style: () => ({ color: it.casing, weight: lineWeight + 2 * CASING_PX, opacity: lineOpacity, fill: false }),
         }));
       }
+      // Clickable: text of its own, or text asked on a click (D12 as amended 2026-12-08).
+      const clickable = !!(it.info || it.ask);
       // A clickable line is answered by a transparent band over it, LINE_HIT_PX wide (backlog 363): a 2 px
       // line is too thin to hit with a finger. The drawn line itself stays non-interactive.
-      const band = isLineItem && !!it.info;
+      const band = isLineItem && clickable;
       const layer = L.geoJSON(feature, {
-        interactive: !!it.info && !band,
+        interactive: clickable && !band,
         renderer,
         style: () => (isLineItem
           ? { color: it.color, weight: lineWeight, opacity: lineOpacity, fill: false }
@@ -545,10 +631,7 @@ export default class ShapeLayersService {
             fillOpacity: opacities[i],
           }),
       });
-      if (it.info && !band) {
-        layer.bindPopup(infoHtml(it.info), INFO_POPUP);
-        this._dotsFirst(layer);
-      }
+      if (clickable && !band) this._clickable(layer, it);
       p.group.addLayer(layer);
       if (band) {
         const hit = L.geoJSON(feature, {
@@ -556,8 +639,7 @@ export default class ShapeLayersService {
           renderer,
           style: () => ({ color: it.color, weight: Math.max(LINE_HIT_PX, lineWeight), opacity: 0, fill: false }),
         });
-        hit.bindPopup(infoHtml(it.info), INFO_POPUP);
-        this._dotsFirst(hit);
+        this._clickable(hit, it);
         p.group.addLayer(hit);
       }
     });
@@ -565,18 +647,103 @@ export default class ShapeLayersService {
   }
 
   /**
-   * A dot drawn over a clickable shape answers first (D19 rule 4 as amended 2026-11-24). Registered after the
-   * shape's own popup binding, so it runs after that popup opens; a dot's popup then replaces it (autoClose).
+   * Make a shape layer answer clicks (D12 as amended 2026-10-28, 2026-12-08 and 2026-12-09). Its popup is bound,
+   * so it carries the text and closes when the layer is redrawn or its box unticked, as before; but Leaflet's own
+   * open-on-click is taken off (Layer.bindPopup adds `click: _openPopup`), and this card's handler opens it only
+   * when nothing is drawn over the shape under the pointer.
    * @param {object} layer a clickable shape layer
+   * @param {object} it its item from buildDrawList: `info`, or `ask` with its `event` as the title until the answer
    */
-  _dotsFirst(layer) {
-    layer.on?.("click", (e) => {
+  _clickable(layer, it) {
+    layer.bindPopup(infoHtml(it.info ?? eventInfo(it.event)), INFO_POPUP);
+    layer.off?.("click", layer._openPopup, layer);
+    layer.on?.("click", (e) => this._click(layer, it, e));
+  }
+
+  /**
+   * A click on a clickable shape. Stopped first, as Leaflet's popup binding stopped it, so the map never also
+   * answers. Then a marker or a dot under the pointer answers alone, and the shape stays shut: no popup, no
+   * request (D12 as amended 2026-12-09). Otherwise the shape's popup opens at the click; a zone whose text is
+   * asked opens titled with its event and fills when the answer comes (D12 as amended 2026-12-08).
+   * @param {object} layer
+   * @param {object} it
+   * @param {object} e Leaflet's click: latlng, layerPoint, containerPoint
+   */
+  _click(layer, it, e) {
+    try { L.DomEvent?.stop?.(e); } catch { /* a test's plain object */ }
+    let taken = false;
+    try {
+      taken = Boolean(this.over?.(e));
+    } catch (err) {
+      Logger.error("[ShapeLayers] what is drawn over the shape could not be asked; the shape answers", err);
+    }
+    if (taken) return;
+    try {
+      // A zone asked on a click opens with its event as the title, or with the answer still kept for it: never
+      // with an older answer while a new one is asked.
+      if (it.ask) layer.setPopupContent?.(askedHtml(it, this._kept(it)));
+      layer.openPopup?.(e?.latlng);
+      if (it.ask) this._ask(layer, it);
+    } catch (err) {
+      Logger.error("[ShapeLayers] the shape's popup could not be opened", err);
+    }
+  }
+
+  /**
+   * @param {{ask: {url: string, key: string}}} it
+   * @returns {?{title: string, text: string}} the answer kept for this zone and still within ANSWER_MS, or null
+   */
+  _kept(it) {
+    const c = answers.get(askPath(it));
+    return c && c.at !== null && this.now() - c.at < ANSWER_MS ? c.info : null;
+  }
+
+  /**
+   * Ask a zone's text, `<zone_info_url>/<key>`, with the viewer's own sign-in (hass.callApi; the key's slashes
+   * are not encoded), or take the answer kept for it; then fill the popup if it is still open. Kept ANSWER_MS from
+   * the answer; a request already out is waited on, never repeated. A 404, an error or a malformed answer leaves
+   * the event's title alone, with one warning per path for the life of the page.
+   * @param {object} layer
+   * @param {{event: string, ask: {url: string, key: string}}} it
+   */
+  _ask(layer, it) {
+    const path = askPath(it);
+    let c = answers.get(path);
+    if (!c || (c.at !== null && this.now() - c.at >= ANSWER_MS)) {
+      const entry = { at: null, info: null, promise: null };
+      answers.set(path, entry);
+      let request;
       try {
-        this.pointsFirst?.(e?.containerPoint);
-      } catch (err) {
-        Logger.error("[ShapeLayers] a dot under the click could not be asked; the shape's popup stays", err);
+        request = Promise.resolve(this.hass.callApi("GET", path));
+      } catch (e) {
+        request = Promise.reject(e);
       }
+      entry.promise = request
+        .then((json) => {
+          entry.info = infoOf(json);
+          if (!entry.info) this._warnAsk(path, "the answer is not {title, text}");
+        }, (e) => {
+          this._warnAsk(path, e?.status_code ? `HTTP ${e.status_code}` : (e?.message ?? String(e)));
+        })
+        .then(() => { entry.at = this.now(); });
+      c = entry;
+    }
+    const kept = c;
+    kept.promise.then(() => {
+      if (!kept.info || this.disposed) return;
+      if (!(layer.isPopupOpen?.() ?? false)) return;
+      layer.setPopupContent?.(askedHtml(it, kept.info));
     });
+  }
+
+  /**
+   * @param {string} path
+   * @param {string} why
+   */
+  _warnAsk(path, why) {
+    if (warnedAsks.has(path)) return;
+    warnedAsks.add(path);
+    Logger.warn(`[ShapeLayers] no click text for ${path}: ${why}; the zone's event stays its title`);
   }
 
   /** @param {object} p */

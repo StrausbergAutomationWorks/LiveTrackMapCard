@@ -1,7 +1,7 @@
 import L from '../models/leafletGlobal.testhelper.js';
 import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import {
-  ShadowEase, SHADOW_EASE_MS, SHADOW_EASE_STEPS, SPRITE_BUDGET_BYTES, shadowParams, isPlain, parseAttrs, canvasMarkerFor, layers, layerFor, topHit,
+  ShadowEase, SHADOW_EASE_MS, SHADOW_EASE_STEPS, SPRITE_BUDGET_BYTES, shadowParams, isPlain, parseAttrs, canvasMarkerFor, layers, layerFor, topHit, answerAt,
 } from './CanvasMarkerLayer.js';
 import { bandMarker, canvasPane, domPane, ensurePanes } from './MarkerPlacement.js';
 import { stats } from './MarkerStats.js';
@@ -317,6 +317,35 @@ describe('the pointer', () => {
     expect(got).toHaveLength(1);
     expect(got[0].config.entity).toBe('geo_location.jet');
     expect(got[0].action).toBe('tap');
+  });
+
+  // D12 as amended 2026-12-09: a click reaching a canvas marker by position (the bare map, or a shape beneath it)
+  // answers as its DOM marker would: its click popup when it has one, else its tap action.
+  it('a click by position on a marker WITH a click popup opens the popup, no tap action', () => {
+    const boat = place({ z: 10000, attrs: { 'entity-id': 'geo_location.boat' } });
+    boat.bindPopup('<b>A ship</b>');
+    tick();
+    const got = [];
+    map.getContainer().addEventListener('hass-action', (e) => got.push(e.detail));
+    map.fire('click', { layerPoint: map.latLngToLayerPoint(boat.getLatLng()) });
+    expect(boat.isPopupOpen()).toBe(true);
+    expect(boat.mode).toBe('hover');
+    expect(boat.pinned).toBe(true);
+    expect(got).toHaveLength(0);
+  });
+
+  it('answerAt: the top canvas marker answers and it says so; empty space or no point says no', () => {
+    place({ z: 10000, attrs: { 'entity-id': 'geo_location.boat' } });
+    const jet = place({ z: 40000, attrs: { 'entity-id': 'geo_location.jet' } });
+    tick();
+    const got = [];
+    map.getContainer().addEventListener('hass-action', (e) => got.push(e.detail.config.entity));
+    expect(answerAt(map, map.latLngToLayerPoint(jet.getLatLng()))).toBe(true);
+    expect(got).toEqual(['geo_location.jet']);
+    expect(answerAt(map, L.point(3, 3))).toBe(false);
+    expect(answerAt(map, null)).toBe(false);
+    expect(answerAt(null, L.point(3, 3))).toBe(false);
+    expect(got).toEqual(['geo_location.jet']);
   });
 
   // Lee 2026-11-20 17:50: a ship's click popup vanished as the pointer moved onto it, because mouseout
