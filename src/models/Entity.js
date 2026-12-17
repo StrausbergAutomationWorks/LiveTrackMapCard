@@ -8,7 +8,9 @@ import Logger from "../util/Logger.js"
 import EntityConfig, { layerOffset, parseAlternateSeconds, parseLabelPlacement, parseMarkerAlternate, parseMarkerColor, parseMarkerShape, parseMarkerSymbol, parseRingWidth } from "../configs/EntityConfig.js";
 import EntityHistoryManager from "./EntityHistoryManager.js";
 import TimelineEntry from "./TimelineEntry.js";
-import { hoverHtml, titleLine, HOVER_REFRESH_MS } from "../util/HoverLabel.js";
+import { aircraftHtml, clockOptions } from "../util/AircraftBox.js";
+import { HoverBox } from "../util/HoverBox.js";
+import { hoverHtml, isAircraft, titleLine, HOVER_REFRESH_MS } from "../util/HoverLabel.js";
 import { infoOf, infoHtml, INFO_POPUP } from "../util/InfoPopup.js";
 import { hasExtras, extrasHtml, photoOf } from "../util/MarkerExtras.js";
 import { lookupOf, lookedUp, askPhoto } from "../util/PhotoLookup.js";
@@ -896,6 +898,8 @@ export default class Entity {
       if (!ok || this.removed) return;
       this.refreshTooltip();
       this.refreshMarkerPopup();
+      // An aircraft's box that is open already gets its photo (D4l); its buttons are answered on the popup itself.
+      if (this._hasAircraftBox() && this.marker?.isPopupOpen?.()) this.marker.getPopup?.()?.update();
     });
   }
 
@@ -1081,6 +1085,7 @@ export default class Entity {
       }
 
       this.refreshMarkerPopup();
+      this._refreshAircraftBox();
       this.refreshMarkerPicture();
       this.refreshMarkerRotation();
       this.refreshMarkerColor();
@@ -1332,22 +1337,35 @@ export default class Entity {
     this._currentArrow = wanted;
   }
   /**
-   * Does a click open the popup: D4e's `marker_info`, or D4g's photo or links?
+   * Does a click open the popup: D4e's `marker_info`, D4g's photo or links, or an aircraft's own box (D4l)?
    * @returns {boolean}
    */
   _wantsPopup() {
-    return infoOf(this.attributes?.marker_info) !== null || hasExtras(this._photoAttrs());
+    return infoOf(this.attributes?.marker_info) !== null || hasExtras(this._photoAttrs()) || this._hasAircraftBox();
   }
 
   /**
-   * The click popup: D4e's text, then D4g's photo, credit and links, and "Details", which opens Home
-   * Assistant's own dialog for the entity (the click no longer does). Content is a function: read on open.
+   * An aircraft answers a click with its own box (D4l), unless the dashboard gives it another tap action.
+   * @returns {boolean}
+   */
+  _hasAircraftBox() {
+    return isAircraft(this.attributes) && (this.config.tapAction?.action ?? "more-info") === "more-info";
+  }
+
+  /**
+   * The click popup: an aircraft's own box (D4l) or D4e's text, then D4g's photo, credit and links, and "Details",
+   * which opens Home Assistant's own dialog for the entity (the click no longer does). Content is a function: read on
+   * open, and again when a photo arrives.
    * @param {object} marker
    */
   _bindPopup(marker) {
     marker.bindPopup(() => {
       const info = infoOf(this.attributes?.marker_info);
       const attrs = this._photoAttrs();   // D4i: a looked-up photo counts as the entity's own
+      if (this._hasAircraftBox()) {
+        this._fitPopup(marker);
+        return this._aircraftHtml() + (info ? infoHtml(info) : "") + extrasHtml(attrs, undefined, Boolean(this._track));
+      }
       if (!hasExtras(attrs)) return info ? infoHtml(info) : "";
       // D4e's text carries its own title; otherwise the popup is named as the hover box is (it closes now)
       const shown = Boolean(this._track);
@@ -1358,29 +1376,75 @@ export default class Entity {
     marker._ltmcPopupWired = true;
     // The hover box must not sit behind the popup. Leaflet 1.9 opens a hover tooltip on `click` as well as on
     // mouseover (leaflet-src.js _initTooltipInteractions), after the popup's own click handler: close it a tick later.
-    marker.on("tooltipopen", () => {
-      if (marker.isPopupOpen?.()) setTimeout(() => { if (marker.isPopupOpen?.()) marker.closeTooltip(); }, 0);
-    });
+    marker.on("tooltipopen", () => this._closeHoverBehindPopup(marker));
     marker.on("popupopen", (e) => {
       marker.closeTooltip?.();
+      this._askPhoto();   // D4i: a tap on a phone opens this without a hover before it
       const box = e.popup?.getElement?.();
-      // D4h: "Track" fetches and draws the track, "Hide track" takes it off; the popup closes so the line shows.
-      const track = box?.querySelector(".ltmc-track-button");
-      if (track) {
-        track.onclick = () => {
+      if (!box) return;
+      // On the popup, not on its buttons: the content is written again when a photo arrives, and the popup stays.
+      box.onclick = (ev) => {
+        if (ev.target?.closest?.(".ltmc-track-button")) {
+          // D4h: "Track" fetches and draws the track, "Hide track" takes it off; the popup closes so the line shows.
           marker.closePopup();
           this.toggleTrack();
-        };
-      }
-      const button = box?.querySelector(".ltmc-details-button");
-      if (!button) return;
-      button.onclick = () => {
-        marker.closePopup();
-        const ev = new Event("hass-action", { bubbles: true, composed: true });
-        ev.detail = { config: { entity: this.id, tap_action: { action: "more-info" } }, action: "tap" };
-        (marker.getElement?.() ?? this.map.getContainer()).dispatchEvent(ev);
+        } else if (ev.target?.closest?.(".ltmc-details-button")) {
+          marker.closePopup();
+          this._openDialog();
+        }
       };
     });
+  }
+
+  /**
+   * The hover box closes a tick after it opens while the click popup is open. Called here for a page element's marker,
+   * and by CanvasMarker, which takes the marker's own tooltip handlers off and puts its own on.
+   * @param {object} marker
+   */
+  _closeHoverBehindPopup(marker) {
+    if (marker.isPopupOpen?.()) setTimeout(() => { if (marker.isPopupOpen?.()) marker.closeTooltip(); }, 0);
+  }
+
+  /**
+   * Open Home Assistant's own dialog for this entity. ! ASKED FROM THE CARD, NEVER FROM THE MARKER: a marker drawn on
+   * the canvas has no element of its own (CanvasMarker.getElement answers a stand-in that cannot dispatch), and a
+   * hovered one loses its element when its popup closes, so "Details" closed the popup and opened nothing
+   * (seen live 2026-12-17). CanvasMarkerLayer._tap asks the same way.
+   */
+  _openDialog() {
+    const container = this.map.getContainer();
+    const ev = new Event("hass-action", { bubbles: true, composed: true });
+    ev.detail = { config: { entity: this.id, tap_action: { action: "more-info" } }, action: "tap" };
+    (container.getRootNode?.()?.host ?? container).dispatchEvent(ev);
+  }
+
+  /**
+   * The aircraft's box above its photo (D4l).
+   * @returns {string}
+   */
+  _aircraftHtml() {
+    const a = this.attributes ?? {};
+    return aircraftHtml(a, titleLine(a, this.tooltip), Date.now(), clockOptions(this.hass));
+  }
+
+  /**
+   * The aircraft's box is taller than a text popup: as tall as the map leaves room for, and it scrolls beyond that.
+   * Set while Leaflet reads the content, before it lays the popup out.
+   * @param {object} marker
+   */
+  _fitPopup(marker) {
+    const popup = marker.getPopup?.();
+    const height = this.map.getSize?.()?.y;
+    if (popup && height) popup.options.maxHeight = Math.max(160, height - 90);
+  }
+
+  /**
+   * An open box follows its aircraft: the lines are written again, the photo and the buttons are left alone.
+   */
+  _refreshAircraftBox() {
+    if (!this.marker?.isPopupOpen?.() || !this._hasAircraftBox()) return;
+    const el = this.marker.getPopup?.()?.getElement?.()?.querySelector(".ltmc-aircraft");
+    if (el) el.outerHTML = this._aircraftHtml();
   }
 
   /**
@@ -2009,10 +2073,10 @@ export default class Entity {
     if (hasInfo) this._bindPopup(marker);
     this._hasPopup = hasInfo;
     if (!this.config.distanceEntity) {
-      marker.bindTooltip(() => this.tooltipHtml(), {
-        direction: "top",
-        offset: [0, -this.config.size / 2 - 4]
-      });
+      // HoverBox: above the marker when it fits there, else where it does (D4b, 2026-12-17).
+      const box = new HoverBox({ direction: "top", gap: this.config.size / 2 + 4 });
+      box.setContent(() => this.tooltipHtml());
+      marker.bindTooltip(box);
       marker.on("tooltipopen", () => this._startTooltipClock(marker));
       marker.on("tooltipclose", () => this._stopTooltipClock());
     }

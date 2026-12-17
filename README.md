@@ -142,6 +142,14 @@ A marker whose entity carries `marker_info`, `{"title": ..., "text": ...}` in pl
 text (a forecast point from Live Track Weather, say), opens that text in a popup
 when clicked, instead of the entity's dialog. Nothing in it is read as HTML.
 
+An aircraft from Live Track Aircraft or Live Track SALT opens the card's own box when clicked, with a photo or
+without: the flight, its route with the time left and both airports, the type, registration, operator, hex code,
+altitude, speed, direction and squawk, whichever are known, then the photo and the **Details** button described
+below. The box follows the aircraft while it is open. A `tap_action` other than `more-info` is kept.
+
+The hover box stays inside the map: it opens above its marker, or below or beside it where there is no room, and
+keeps clear of the map's buttons. An aircraft with no known route shows its type and registration there instead.
+
 A marker can also carry a photo, `marker_photo`, and links out, `marker_links`
 (Live Track Ships sends a vessel's photo from Wikimedia Commons and a link to
 the vessel on VesselFinder). The photo appears in the hover box with its credit.

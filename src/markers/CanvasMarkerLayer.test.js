@@ -296,6 +296,22 @@ describe('the pointer', () => {
     expect(jet.dom.getElement().parentNode).toBe(map.getPane(domPane(5)));
   });
 
+  it('the hover box it opens while its popup is open is handed to the entity to close (2026-12-17)', () => {
+    const dom = bandMarker(domMarker(), map), e = entity();
+    e._closeHoverBehindPopup = jest.fn();
+    const own = jest.fn();
+    dom.on('tooltipopen', own);                       // as Entity._bindPopup puts on; the stand-in takes it off
+    canvasMarkerFor(dom, e, TAG).addTo(map);
+    dom.fire('tooltipopen');
+    expect(own).not.toHaveBeenCalled();
+    expect(e._closeHoverBehindPopup).toHaveBeenCalledWith(dom);
+    expect(e._startTooltipClock).toHaveBeenCalledTimes(1);
+  });
+
+  it('its element is a stand-in that cannot dispatch: an event is asked from the card (Entity._openDialog)', () => {
+    expect(place().getElement().dispatchEvent).toBeUndefined();
+  });
+
   it('promoting another marker, in another class, puts the first back', () => {
     const boat = place({ z: 10000, ll: [41.8, -67.9] });
     const jet = place({ z: 40000, ll: [41.95, -67.8] });

@@ -91,17 +91,20 @@ describe('marker_info (D4e)', () => {
     // the button, wired when the popup opens, closes it and asks Home Assistant for the entity's dialog
     const box = document.createElement('div');
     box.innerHTML = content();
-    const target = { dispatchEvent: jest.fn() };
-    m.getElement = () => target;
+    const card = { dispatchEvent: jest.fn() };
+    entity.map.getContainer = () => ({ getRootNode: () => ({ host: card }) });
+    m.getElement = () => ({ querySelector: jest.fn() }); // a canvas marker's stand-in: it cannot dispatch
     m.closePopup = jest.fn();
     m.closeTooltip = jest.fn();
     m.fire('popupopen', { popup: { getElement: () => box } });
     expect(m.closeTooltip).toHaveBeenCalled(); // the hover box does not sit behind the popup
     box.querySelector('.ltmc-details-button').click();
     expect(m.closePopup).toHaveBeenCalled();
-    const ev = target.dispatchEvent.mock.calls[0][0];
+    const ev = card.dispatchEvent.mock.calls[0][0];
     expect(ev.type).toBe('hass-action');
     expect(ev.detail).toEqual({ config: { entity: 'geo_location.p', tap_action: { action: 'more-info' } }, action: 'tap' });
+
+    expect(ev.bubbles && ev.composed).toBe(true);
 
     // info and a photo: the text first, then the photo
     attrs.marker_info = { title: 'T', text: 'x' };
@@ -158,5 +161,89 @@ describe('marker_info (D4e)', () => {
     expect(ev2.stopPropagation).toHaveBeenCalled();
     expect(plain.dispatchEvent).toHaveBeenCalledTimes(1);
     expect(plain.dispatchEvent.mock.calls[0][0].type).toBe('hass-action');
+  });
+
+  it('Details asks from the map itself when it is in no card', () => {
+    const { entity } = makeEntity(undefined);
+    const container = document.createElement('div');
+    const heard = jest.fn();
+    container.addEventListener('hass-action', heard);
+    entity.map.getContainer = () => container;
+    entity._openDialog();
+    expect(heard.mock.calls[0][0].detail.config.entity).toBe('geo_location.p');
+  });
+});
+
+describe("an aircraft's own box (D4l)", () => {
+  const AIRCRAFT = { map_layer: 'air', identity: '781684', callsign: 'CES788', airline_short: 'China Eastern',
+    aircraft_type: 'A359', aircraft_name: 'Airbus A350-900', registration: 'B-307Y' };
+  const plane = (more = {}) => {
+    const made = makeEntity(undefined);
+    Object.assign(made.hass.states['geo_location.p'].attributes, AIRCRAFT, more);
+    made.attrs = made.hass.states['geo_location.p'].attributes;
+    return made;
+  };
+
+  it('a click opens it with no photo and no link, with Details in it', () => {
+    const { entity } = plane();
+    const m = entity.createMapMarker();
+    expect(m.options.icon.options.html).toContain('info="true"');
+    const html = m.getPopup()._content();
+    expect(html).toContain('<div class="ltmc-title">China Eastern 788</div>');
+    expect(html).toContain('B-307Y');
+    expect(html).toContain('ltmc-details-button');
+    expect(html).not.toContain('<img');
+    expect(html.match(/ltmc-title/g)).toHaveLength(1); // named once, above the photo
+  });
+
+  it("not for another kind of marker, nor over the dashboard's own tap action", () => {
+    for (const more of [{ map_layer: 'rail' }, { map_layer: 'air_warfare' }, { identity: 'MAPA-1' }]) {
+      expect(plane(more).entity.createMapMarker().getPopup()).toBeUndefined();
+    }
+    const { entity } = plane();
+    entity.config.tapAction = { action: 'none' };
+    expect(entity.createMapMarker().getPopup()).toBeUndefined();
+  });
+
+  it('an open box follows its aircraft, and leaves the rest of the popup alone', () => {
+    const { entity, attrs } = plane({ altitude_m: 10000 });
+    const m = entity.marker = entity.createMapMarker();
+    const el = document.createElement('div');
+    el.innerHTML = m.getPopup()._content();
+    m.getPopup().getElement = () => el;
+    const button = el.querySelector('.ltmc-details-button');
+    attrs.altitude_m = 9000;
+    entity._refreshAircraftBox();
+    expect(el.textContent).not.toContain('9,000 m'); // closed: nothing is written
+    m.isPopupOpen = () => true;
+    entity._refreshAircraftBox();
+    expect(el.textContent).toContain('29,528 ft (9,000 m)');
+    expect(el.querySelector('.ltmc-details-button')).toBe(button);
+    expect(el.querySelectorAll('.ltmc-aircraft')).toHaveLength(1);
+  });
+
+  it('the popup is as tall as the map leaves room for', () => {
+    const { entity } = plane();
+    entity.map.getSize = () => ({ x: 800, y: 600 });
+    const popup = entity.createMapMarker().getPopup();
+    popup._content();
+    expect(popup.options.maxHeight).toBe(510);
+    entity.map.getSize = () => ({ x: 300, y: 200 });
+    popup._content();
+    expect(popup.options.maxHeight).toBe(160);
+  });
+
+  it('asks for the photo when it opens without a hover first, and shows it when it arrives', async () => {
+    const { entity, hass } = plane({ marker_photo_lookup: '/api/live_track_salt/photo/781684' });
+    hass.callApi = jest.fn(async () => ({ photo: { url: 'https://t.example/a.jpg', page: 'https://p.example/a', credit: 'Ann' } }));
+    const m = entity.marker = entity.createMapMarker();
+    m.isPopupOpen = () => true;
+    m.closeTooltip = jest.fn();
+    m.getPopup().update = jest.fn();
+    m.fire('popupopen', { popup: { getElement: () => document.createElement('div') } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(hass.callApi).toHaveBeenCalledWith('GET', 'live_track_salt/photo/781684');
+    expect(m.getPopup().update).toHaveBeenCalledTimes(1);
+    expect(m.getPopup()._content()).toContain('https://t.example/a.jpg');
   });
 });

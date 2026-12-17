@@ -824,6 +824,49 @@ export default class MapCard extends LitElement {
         margin-top: 2px;
         white-space: normal;
       }
+      /* HoverBox: the box slides along the map's edge and its arrow stays on the marker. */
+      .leaflet-tooltip-top::before,
+      .leaflet-tooltip-bottom::before {
+        left: calc(50% + var(--ltmc-tip, 0px));
+      }
+      .leaflet-tooltip-left::before,
+      .leaflet-tooltip-right::before {
+        top: calc(50% + var(--ltmc-tip, 0px));
+      }
+      /* D4l: an aircraft's own click box, above its photo. */
+      .ltmc-aircraft {
+        width: 280px;
+        max-width: 100%;
+        margin-bottom: 8px;
+      }
+      .ltmc-aircraft .ltmc-title {
+        font-weight: bold;
+        font-size: 115%;
+        margin-bottom: 4px;
+      }
+      .ltmc-aircraft .ltmc-route {
+        margin-bottom: 6px;
+      }
+      .ltmc-aircraft .ltmc-route-source {
+        font-size: 85%;
+        opacity: 0.75;
+      }
+      .ltmc-aircraft table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      .ltmc-aircraft th {
+        font-weight: normal;
+        opacity: 0.7;
+        text-align: start;
+        white-space: nowrap;
+        padding: 1px 10px 1px 0;
+        vertical-align: top;
+      }
+      .ltmc-aircraft td {
+        padding: 1px 0;
+        width: 100%;
+      }
       .ltmc-extras {
         width: 280px;
         max-width: 100%;

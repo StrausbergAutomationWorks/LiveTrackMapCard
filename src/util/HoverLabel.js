@@ -36,6 +36,9 @@
  * With no route and no next stop, the names alone make the second line
  * (D4b, 2026-12-06): "Alpha Field → Bravo Town", the missing side blank.
  *
+ * An aircraft with no route says what it is instead, its type and registration
+ * ("Airbus A350-900 · B-307Y"; 2026-12-17).
+ *
  * Last, a photo with its credit when the entity publishes `marker_photo`
  * (06_MAP_CONTRACT.md D4g, backlog 346; Lee 2026-11-16): MarkerExtras.js.
  */
@@ -241,6 +244,47 @@ export function sourceText(a) {
 }
 
 /**
+ * Is this marker an aircraft? One on the map's air layers whose identity is its 24-bit address, as Live Track Aircraft
+ * and Live Track SALT publish it ("~" first when a ground station made the track).
+ * @param {object} a attributes
+ * @returns {boolean}
+ */
+export function isAircraft(a) {
+  return (a?.map_layer === "air" || a?.map_layer === "air_low") && /^~?[0-9a-f]{6}$/i.test(text(a?.identity) ?? "");
+}
+
+/**
+ * The type as a person reads it: its name, else its designator.
+ * @param {object} a attributes
+ * @returns {string|null}
+ */
+export function typeText(a) {
+  return text(a?.aircraft_name) ?? text(a?.aircraft_type);
+}
+
+/**
+ * The registration, from the feed, else from the list or registry that knows this address.
+ * @param {object} a attributes
+ * @returns {string|null}
+ */
+export function registrationText(a) {
+  return text(a?.registration) ?? text(a?.list_registration);
+}
+
+/**
+ * The hover box's line for an aircraft with no route: "Airbus A350-900 · B-307Y"; null with a route, or with neither.
+ * The registration is left out when the box already opens with it (a private aircraft's call sign).
+ * @param {object} a attributes
+ * @returns {string|null}
+ */
+export function typeLine(a) {
+  if (!isAircraft(a) || routeText(a)) return null;
+  const reg = registrationText(a);
+  const same = reg !== null && reg.replace(/-/g, "") === (flightText(a) ?? "").replace(/-/g, "");
+  return [typeText(a), same ? null : reg].filter(Boolean).join(OPERATOR_SEPARATOR) || null;
+}
+
+/**
  * The whole box as HTML, every line escaped.
  * @param {object} a attributes
  * @param {string} fallback the first line when there is nothing better
@@ -252,6 +296,8 @@ export function hoverHtml(a, fallback, nowMs) {
   const first = escapeHtml(titleLine(a, fallback));
   const second = detailLine(a, nowMs);
   let html = second ? `${first}<br>${escapeHtml(second)}` : first;
+  const type = typeLine(a);
+  if (type) html += `<br>${escapeHtml(type)}`;
   const names = airportLines(a);
   if (names.length) html += `<div class="hover-airports">${names.map(escapeHtml).join("<br>")}</div>`;
   const source = sourceText(a);

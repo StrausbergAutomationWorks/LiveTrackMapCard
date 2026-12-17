@@ -261,7 +261,10 @@ export class CanvasMarker {
     // The hover clock must see THIS object as the entity's marker (Entity._startTooltipClock).
     dom.off("tooltipopen");
     dom.off("tooltipclose");
-    dom.on("tooltipopen", () => entity._startTooltipClock?.(self));
+    dom.on("tooltipopen", () => {
+      entity._startTooltipClock?.(self);
+      entity._closeHoverBehindPopup?.(dom);   // off() above took this with it: the hover box stayed behind the popup
+    });
     dom.on("tooltipclose", () => entity._stopTooltipClock?.());
     // A click popup PINS the promoted marker in the DOM: taking the DOM marker off the map closes
     // its popup (Leaflet binds `remove: closePopup`), so on mouseout the popup vanished before the
