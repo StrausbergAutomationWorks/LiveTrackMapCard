@@ -233,6 +233,22 @@ describe("an aircraft's own box (D4l)", () => {
     expect(popup.options.maxHeight).toBe(160);
   });
 
+  it('and no taller than the room below the overview panel where the window is too narrow for both', () => {
+    const { entity } = plane();
+    const rect = (x0, y0, x1, y1) => () => ({ left: x0, top: y0, right: x1, bottom: y1, width: x1 - x0, height: y1 - y0 });
+    const box = document.createElement('div'), panel = Object.assign(document.createElement('div'), { id: 'overview' });
+    box.getBoundingClientRect = rect(0, 0, 620, 600);
+    panel.getBoundingClientRect = rect(12, 12, 372, 212);
+    document.body.append(box, panel);
+    entity.map.getSize = () => ({ x: 620, y: 600 });
+    entity.map.getContainer = () => box;
+    const popup = entity.createMapMarker().getPopup();
+    popup._content();
+    expect(popup.options.maxHeight).toBe(600 - 212 - 90);
+    box.remove();
+    panel.remove();
+  });
+
   it('asks for the photo when it opens without a hover first, and shows it when it arrives', async () => {
     const { entity, hass } = plane({ marker_photo_lookup: '/api/live_track_salt/photo/781684' });
     hass.callApi = jest.fn(async () => ({ photo: { url: 'https://t.example/a.jpg', page: 'https://p.example/a', credit: 'Ann' } }));

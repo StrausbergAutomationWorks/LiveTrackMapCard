@@ -64,15 +64,17 @@ export function placeBox(at, gap, box, view, obstacles = []) {
 }
 
 /**
- * What lies over the map: its controls, and the card's overview panel beside it.
+ * What lies over the map: its controls and the card's own buttons, and the overview panel beside it.
  * @param {HTMLElement} container the map's container
  * @returns {{x0: number, y0: number, x1: number, y1: number}[]} in the container's pixels
  */
 export function obstaclesOf(container) {
   const c = container.getBoundingClientRect();
-  const found = [...container.querySelectorAll(".leaflet-control")];
+  // The locate and grouping buttons are the card's own, straight in the map's element.
+  const found = [...container.querySelectorAll(".leaflet-control, :scope > ha-icon-button")];
   const overview = container.getRootNode?.()?.querySelector?.("#overview");
-  if (overview) found.push(overview);
+  // On a phone the panel is a sheet along the bottom, in the page's top layer: the element around it has no size.
+  if (overview) found.push(overview.shadowRoot?.querySelector(".sheet") ?? overview);
   const out = [];
   for (const el of found) {
     const r = el.getBoundingClientRect();

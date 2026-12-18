@@ -9,7 +9,8 @@ import EntityConfig, { layerOffset, parseAlternateSeconds, parseLabelPlacement, 
 import EntityHistoryManager from "./EntityHistoryManager.js";
 import TimelineEntry from "./TimelineEntry.js";
 import { aircraftHtml, clockOptions } from "../util/AircraftBox.js";
-import { HoverBox } from "../util/HoverBox.js";
+import { HoverBox, obstaclesOf } from "../util/HoverBox.js";
+import { freeHeight } from "../util/ClickBox.js";
 import { hoverHtml, isAircraft, titleLine, HOVER_REFRESH_MS } from "../util/HoverLabel.js";
 import { infoOf, infoHtml, INFO_POPUP } from "../util/InfoPopup.js";
 import { hasExtras, extrasHtml, photoOf } from "../util/MarkerExtras.js";
@@ -1428,14 +1429,18 @@ export default class Entity {
   }
 
   /**
-   * The aircraft's box is taller than a text popup: as tall as the map leaves room for, and it scrolls beyond that.
+   * The aircraft's box is taller than a text popup: as tall as the map leaves room for clear of the
+   * overview and the buttons, and it scrolls beyond that.
    * Set while Leaflet reads the content, before it lays the popup out.
    * @param {object} marker
    */
   _fitPopup(marker) {
     const popup = marker.getPopup?.();
-    const height = this.map.getSize?.()?.y;
-    if (popup && height) popup.options.maxHeight = Math.max(160, height - 90);
+    const size = this.map.getSize?.(), box = this.map.getContainer?.();
+    if (!popup || !size?.y) return;
+    const AIRCRAFT_BOX_WIDTH = 330;   // 280 px of lines (MapCard's stylesheet) in Leaflet's frame
+    const height = box?.getBoundingClientRect ? freeHeight(AIRCRAFT_BOX_WIDTH, { w: size.x, h: size.y }, obstaclesOf(box)) : size.y;
+    popup.options.maxHeight = Math.max(160, height - 90);
   }
 
   /**

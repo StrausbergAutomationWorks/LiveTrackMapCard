@@ -150,6 +150,9 @@ below. The box follows the aircraft while it is open. A `tap_action` other than 
 The hover box stays inside the map: it opens above its marker, or below or beside it where there is no room, and
 keeps clear of the map's buttons. An aircraft with no known route shows its type and registration there instead.
 
+Every click box opens clear of the overview panel and the map's buttons, in a narrow window and on a phone too: the
+map moves by the least that takes. Drag the map while a box is open and it stays where you put it.
+
 A marker can also carry a photo, `marker_photo`, and links out, `marker_links`
 (Live Track Ships sends a vessel's photo from Wikimedia Commons and a link to
 the vessel on VesselFinder). The photo appears in the hover box with its credit.

@@ -103,6 +103,12 @@ describe('HoverBox on a real Leaflet map', () => {
     div.append(a, b);
     document.body.appendChild(o);
     expect(obstaclesOf(div)).toEqual([{ x0: 940, y0: 10, x1: 980, y1: 50 }, { x0: 12, y0: 12, x1: 332, y1: 192 }]);
+    // A phone: the panel is a sheet inside it, and the element itself has no size.
+    const sheet = Object.assign(document.createElement('div'), { className: 'sheet' });
+    o.getBoundingClientRect = rect(112, 850, 0, 0);
+    sheet.getBoundingClientRect = rect(100, 450, 1000, 400);
+    o.attachShadow({ mode: 'open' }).append(sheet);
+    expect(obstaclesOf(div)[1]).toEqual({ x0: 0, y0: 400, x1: 1000, y1: 800 });
     o.remove();
     map.remove();
   });

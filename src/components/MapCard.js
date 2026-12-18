@@ -27,6 +27,7 @@ import { GroupFilter } from '../util/GroupFilter.js';
 import { PathFollower } from '../services/path/PathFollower.js';
 import { CreditsToggle } from '../util/CreditsToggle.js';
 import { WarningBox } from '../util/WarningBox.js';
+import '../util/ClickBox.js';
 import PresenceRenderService from '../presence/PresenceRenderService.js';
 import '../presence/LtmcMapOverview.js';
 import {
