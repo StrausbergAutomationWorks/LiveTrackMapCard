@@ -262,6 +262,10 @@ entities:
 
 If `x` & `y` or `focus_entity` is not set it will take the lat/long from the __first entity__.
 
+### Crimea on the default map
+
+OpenStreetMap's standard tiles draw a country border across the north of Crimea and, zoomed out, name it in Russian. Crimea is Ukraine. On those tiles the card takes the border out, draws the line any two oblasts have in its place, and writes the label as *Автономна Республіка Крим*. Nothing else on the map changes, and a `tile_layer_url` of your own is drawn as it comes.
+
 ### Path-following
 
 When an entity slides from its previous position to a new one (`position_transition`), a straight line can cross land: a boat between two fixes on a winding river cuts across the bank, through buildings and over piers. With path-following the card slides it along the water instead, and a boat whose reported position sits on land (a mooring against a seawall, a GPS or map error) is drawn in the nearest water.

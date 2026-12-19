@@ -14,6 +14,7 @@ import TileLayersService from '../services/render/TileLayersRenderService.js';
 import EntitiesRenderService from '../services/render/EntitiesRenderService.js';
 import InitialViewRenderService from '../services/render/InitialViewRenderService.js';
 import TileLayer from '../leaflet/TileLayer.js';
+import { usesOsmStandard } from '../leaflet/CrimeaPatch.js';
 import PluginsRenderService from '../services/render/PluginsRenderService.js';
 import GeoJsonRenderService from '../services/render/GeoJsonRenderService.js';
 import ShapeLayersService from '../services/render/ShapeLayersRenderService.js';
@@ -316,7 +317,7 @@ export default class MapCard extends LitElement {
 
     if (this._config.tileLayer) {
       let tileUrl = this.urlResolver.resolveUrl(this._config.tileLayer.url);
-      let layer = new TileLayer(tileUrl, this._config.tileLayer.options);
+      let layer = new TileLayer(tileUrl, { ...this._config.tileLayer.options, crimeaPatch: usesOsmStandard(tileUrl) });
       map.addLayer(layer);
       this.urlResolver.registerLayer(layer, this._config.tileLayer.url);
     }

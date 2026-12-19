@@ -94,6 +94,18 @@ describe('Entity class', () => {
       expect(entity.picture).toBeNull();
     });
 
+    it('leaves the device name off, as the layer list does', () => {
+      const h = entity.hass;
+      const was = { states: h.states, entities: h.entities, devices: h.devices };
+      h.states = { ...h.states, 'test-entity': { ...h.states['test-entity'], attributes: { friendly_name: 'Air Warfare Crimean Bridge road' } } };
+      h.entities = { 'test-entity': { entity_id: 'test-entity', device_id: 'd1' } };
+      h.devices = { d1: { id: 'd1', name: 'Air Warfare' } };
+      expect(entity.friendlyName).toBe('Crimean Bridge road');
+      h.devices = { d1: { id: 'd1', name: 'Something else' } };
+      expect(entity.friendlyName).toBe('Air Warfare Crimean Bridge road');
+      Object.assign(h, was);
+    });
+
     it('should return the friendlyName', () => {
       expect(entity.friendlyName).toBe('Test Entity');
     });

@@ -1,4 +1,5 @@
 
+import { layerLabel } from "../util/LayerLabel.js";
 import { attr, escapeHtml } from "../util/Html.js";
 import { DivIcon, LatLng, Map, Marker, Polyline } from "leaflet";
 import { PLACE } from "../services/path/place.js";
@@ -820,8 +821,14 @@ export default class Entity {
     this._currentLatLng = new LatLng(entry.latitude, entry.longitude);
   }
 
+  /**
+   * The entity's name as a marker shows it. Home Assistant puts the device's name in front of it ("Air Warfare Crimean
+   * Bridge road"); the marker leaves that off, as the layer list does (util/LayerLabel.js).
+   * @returns {string} the name, or the entity id without one
+   */
   get friendlyName() {
-    return this.attributes.friendly_name ?? this.id;
+    if (typeof this.attributes.friendly_name !== "string") return this.attributes.friendly_name ?? this.id;
+    return layerLabel(this.hass, this.id, null).name;
   }
 
   /** @returns {string} */
