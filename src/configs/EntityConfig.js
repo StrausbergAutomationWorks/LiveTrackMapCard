@@ -54,9 +54,10 @@ export function parseRingWidth(value) {
  * with a maple leaf and a wide outer band, VIA Rail's (Lee 2026-10-11 00:02). "shamrock": three heart-shaped
  * leaves and a stem, Irish Rail's InterCity trains (Lee 2026-11-09 00:53).
  * "pill": a stadium as tall as the marker and as wide as its label, the Netherlands' Intercity trains (D4a-pill,
- * 2026-11-28).
+ * 2026-11-28). "bus": a bus seen from the side with its label on the body, a railroad's replacement bus (D4a-bus,
+ * 2026-12-21).
  */
-export const MARKER_SHAPES = Object.freeze(["star", "maple", "shamrock", "pill"]);
+export const MARKER_SHAPES = Object.freeze(["star", "maple", "shamrock", "pill", "bus"]);
 
 /**
  * Where an emitter may ask for its label with `marker_label_placement`

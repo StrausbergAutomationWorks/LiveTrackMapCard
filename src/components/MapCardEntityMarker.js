@@ -245,6 +245,76 @@ export function pillPulseStyle(w, size, out) {
   return ` --ltmc-pulse-sx: ${+(1 + 0.8 * k).toFixed(3)}; --ltmc-pulse-sx-rm: ${+(1 + 0.4 * k).toFixed(3)};`;
 }
 
+/** The bus's front end, kept clear of its label, and its padding each side, CSS px at 28 px tall (D4a-bus). */
+export const BUS_FRONT_PX = 11;
+export const BUS_PAD_PX = 7;
+/** How far the wheels reach below the body, as a fraction of the size. */
+export const BUS_WHEEL_DROP = 5.3 / 28;
+/** The windscreen, on any fill. */
+export const BUS_GLASS = "#CFE6F5";
+
+/**
+ * The bus's width for its label at body height `h` (06_MAP_CONTRACT.md D4a-bus): the text (the pill's estimate), its
+ * padding and the windscreen, never under twice as wide as tall.
+ * @param {*} title the label
+ * @param {number} h the marker's size, the body's height
+ * @returns {number}
+ */
+export function busWidthPx(title, h) {
+  const n = String(title ?? "").length;
+  return Math.max(2 * h, Math.round(n * PILL_CHAR_PX + 2 * BUS_PAD_PX + (BUS_FRONT_PX * h) / 28));
+}
+
+/**
+ * Whether the bus faces west: its bearing has a westward part. It is seen from the side and stays upright, so it only
+ * ever turns left or right; without a bearing, or due north or south, it faces east.
+ * @param {*} deg degrees, any number (accumulated angles allowed)
+ * @returns {boolean}
+ */
+export function busFacesWest(deg) {
+  if (deg == null || String(deg).trim() === "") return false;
+  return Math.sin(((Number(deg) || 0) * Math.PI) / 180) < -1e-6;
+}
+
+/**
+ * How far from the bus's centre its arrow's base stands along a bearing (0 = north, clockwise): the nearest place where
+ * the whole base is outside the box round the body, and on the southern half round the wheels too.
+ * @param {*} deg degrees, any number; not a number: north
+ * @param {number} w
+ * @param {number} h
+ * @returns {number}
+ */
+export function busEdgePx(deg, w, h) {
+  const t = ((Number(deg) || 0) * Math.PI) / 180;
+  const ux = Math.abs(Math.sin(t)), uy = Math.abs(Math.cos(t));
+  const b = h / 2 + (Math.cos(t) < 0 ? h * BUS_WHEEL_DROP : 0);
+  const half = arrowSize(h).w / 2;
+  return Math.min(ux > 1e-9 ? (w / 2 + half * uy) / ux : Infinity, uy > 1e-9 ? (b + half * ux) / uy : Infinity);
+}
+
+/**
+ * The bus's body and windscreen as SVG paths in CSS px, facing east, the body `w` by `h` with its outline `line` px
+ * wide wholly inside that box.
+ * @param {number} w
+ * @param {number} h
+ * @param {number} line
+ * @returns {{body: string, glass: string, wheels: number[], wheelY: number, wheelR: number}}
+ */
+export function busParts(w, h, line) {
+  const k = h / 28, i = line / 2, x0 = i, x1 = w - i, y0 = i, y1 = h - i;
+  const p = (...v) => v.map((n) => +n.toFixed(2)).join(" ");
+  return {
+    body: `M${p(x0 + 3.5 * k, y0)} L${p(x1 - 8.5 * k, y0)} Q${p(x1 - 2.5 * k, y0, x1 - 1.5 * k, y0 + 6.5 * k)}`
+      + ` L${p(x1, y0 + 14 * k)} L${p(x1, y1 - 3 * k)} Q${p(x1, y1, x1 - 3 * k, y1)} L${p(x0 + 3 * k, y1)}`
+      + ` Q${p(x0, y1, x0, y1 - 3 * k)} L${p(x0, y0 + 3.5 * k)} Q${p(x0, y0, x0 + 3.5 * k, y0)} Z`,
+    glass: `M${p(w - 12.5 * k, 4.5 * k)} L${p(w - 9.5 * k, 4.5 * k)} Q${p(w - 6.8 * k, 4.5 * k, w - 5.9 * k, 8.5 * k)}`
+      + ` L${p(w - 4.6 * k, 15 * k)} L${p(w - 12.5 * k, 15 * k)} Z`,
+    wheels: [+(12 * k).toFixed(2), +(w - 12 * k).toFixed(2)],
+    wheelY: +(h + 0.5 * k).toFixed(2),
+    wheelR: +(4.3 * k).toFixed(2),
+  };
+}
+
 /**
  * The arrow's drawn size in CSS px for a marker of `size`: width 0.45 x size,
  * never under 8, and three quarters of that tall. One rule for the arrow and
@@ -707,8 +777,26 @@ export default class MapCardEntityMarker extends LitElement {
           @click=${this._badgeTap}
           >
           ${this._pulse(pw)}
-          ${tag ? this._tag() : this._pillArrow(pw)}
+          ${tag ? this._tag() : this._edgeArrow(pw, pillEdgePx(this.arrow, pw, this.size))}
           ${tag ? this._delayOpposite() : this._inner(pw)}
+        </div>
+      `;
+    }
+    if (this.shape === "bus" && !this.picture && !this.icon) {
+      // The bus (D4a-bus, 2026-12-21): seen from the side, its body `size` tall and as wide as its label and
+      // windscreen, centred on the icon box, the wheels below it; upright, facing east or west. The arrow, pulse and
+      // delay badge as on the pill. With its label as a heading tag the body is empty.
+      const bw = busWidthPx(tag ? "" : this.title, this.size);
+      return html`
+        <div
+          class="marker bus ${this.extraCssClasses ? this.extraCssClasses : ""}"
+          style="${labelTextStyle(this.color, this.labelColor, this.labelOutline)} height: ${this.size}px; width: ${bw}px;${pillLeftStyle(bw, this.size)}"
+          @click=${this._badgeTap}
+          >
+          ${this._pulse(bw)}
+          ${this._bus(bw)}
+          ${tag ? this._tag() : this._edgeArrow(bw, busEdgePx(this.arrow, bw, this.size))}
+          ${tag ? this._delayOpposite() : this._inner(bw)}
         </div>
       `;
     }
@@ -992,13 +1080,14 @@ export default class MapCardEntityMarker extends LitElement {
   }
 
   /**
-   * The pill's arrow (D4a-pill): its frame is a square as wide as the pill, centred on it and turned as the disc's;
-   * the arrow sits on the stadium's outer edge along the bearing (pillEdgePx), not on a circle. Colours as the
-   * disc's arrow. Nothing without an angle.
-   * @param {number} pw the pill's width
+   * The arrow of a pill or a bus (D4a-pill, D4a-bus): its frame is a square as wide as the marker, centred on it and
+   * turned as the disc's; the arrow sits on the shape's outer edge along the bearing (pillEdgePx, busEdgePx), not on
+   * a circle. Colours as the disc's arrow. Nothing without an angle.
+   * @param {number} pw the marker's width
+   * @param {number} d from its centre to its edge along the bearing, px
    * @returns {unknown}
    */
-  _pillArrow(pw) {
+  _edgeArrow(pw, d) {
     const style = arrowStyle(this.arrow, this.rotationTransition);
     if (!style) return "";
     const own = typeof this.arrowColor === "string" ? this.arrowColor.trim() : "";
@@ -1007,7 +1096,6 @@ export default class MapCardEntityMarker extends LitElement {
     const ol = typeof this.arrowOutline === "string" ? this.arrowOutline.trim() : "";
     const stroke = ol !== "" ? ol : "rgba(0, 0, 0, 0.8)";
     const { w, h } = arrowSize(this.size);
-    const d = pillEdgePx(this.arrow, pw, this.size);
     return html`
       <div class="arrow-frame" style="${style} inset: auto; left: 50%; top: 50%; width: ${pw}px; height: ${pw}px; margin-left: ${-pw / 2}px; margin-top: ${-pw / 2}px;">
         <svg class="arrow" width="${w}" height="${h}" viewBox="0 0 10 7.5"
@@ -1016,6 +1104,28 @@ export default class MapCardEntityMarker extends LitElement {
                 stroke="${stroke}" stroke-width="1" stroke-linejoin="round"></path>
         </svg>
       </div>`;
+  }
+
+  /**
+   * The bus under its label (D4a-bus): the body in `marker_color` outlined in `marker_ring_color` (else the fill),
+   * its windscreen, and two wheels ringed white so they show on a dark map. Mirrored when it runs west.
+   * @param {number} w its width
+   * @returns {unknown}
+   */
+  _bus(w) {
+    const ring = typeof this.ringColor === "string" && this.ringColor.trim() !== "" ? this.ringColor.trim() : this.color;
+    const line = drawnBorderPx(ringWidthPx(this.ringWidth));
+    const b = busParts(w, this.size, line);
+    return html`
+      <svg class="bus-shape" width="${w}" height="${this.size}" viewBox="0 0 ${w} ${this.size}"
+           style="${busFacesWest(this.arrow) ? "transform: scaleX(-1);" : ""}">
+        <path d="${b.body}" fill="${this.color}" stroke="${ring}" stroke-width="${line}" stroke-linejoin="round"></path>
+        <path d="${b.glass}" fill="${BUS_GLASS}"></path>
+        <circle cx="${b.wheels[0]}" cy="${b.wheelY}" r="${b.wheelR}" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1"></circle>
+        <circle cx="${b.wheels[0]}" cy="${b.wheelY}" r="${+(b.wheelR * 0.38).toFixed(2)}" fill="#D9D9D9"></circle>
+        <circle cx="${b.wheels[1]}" cy="${b.wheelY}" r="${b.wheelR}" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1"></circle>
+        <circle cx="${b.wheels[1]}" cy="${b.wheelY}" r="${+(b.wheelR * 0.38).toFixed(2)}" fill="#D9D9D9"></circle>
+      </svg>`;
   }
 
   /**
@@ -1078,6 +1188,11 @@ export default class MapCardEntityMarker extends LitElement {
       return html`<ha-icon icon="${this.icon}" style="color: ${this.color}; --icon-primary-color: ${this.color}; --mdc-icon-size: ${this.size - 10}px;">icon</ha-icon>`
     }
     if (!this.prefix && !this.suffix) {
+      if (this.shape === "bus") {
+        // Centred on the panel behind the windscreen, not on the whole bus.
+        const off = (BUS_FRONT_PX * this.size) / 56;
+        return this._withBadge(html`<span class="bus-label" style="left: ${+(busFacesWest(this.arrow) ? off : -off).toFixed(2)}px;">${this.title}</span>`, width);
+      }
       const scale = this.shape === "star" ? starLabelScale(this.title) : 1;
       return this._withBadge(scale === 1 ? this.title
         : html`<span class="star-label" style="font-size: ${Math.round(scale * 100)}%;">${this.title}</span>`, width);
@@ -1221,6 +1336,24 @@ export default class MapCardEntityMarker extends LitElement {
         font-weight: 700;
         isolation: isolate;
       }
+      /* D4a-bus: the shape is drawn in SVG under the label. Its stall pulse is a rounded box, scaled as the pill's. */
+      .marker.bus {
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        white-space: nowrap;
+        isolation: isolate;
+      }
+      .bus-shape {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+        pointer-events: none;
+        z-index: -1;
+      }
+      .bus-label {
+        position: relative;
+      }
       /* D4a-pill: a stadium; the render sets its width and centres it on the icon box. The stall pulse follows its
          shape (LATENESS_CSS's 50% would be an ellipse round a pill). */
       .marker.pill {
@@ -1231,6 +1364,10 @@ export default class MapCardEntityMarker extends LitElement {
         border-radius: 999px;
         animation-name: ltmc-stall-pulse-pill;
       }
+      .marker.bus .stall-pulse {
+        border-radius: 8px;
+        animation-name: ltmc-stall-pulse-pill;
+      }
       @keyframes ltmc-stall-pulse-pill {
         0% { transform: scale(1); opacity: 1; }
         80% { transform: scale(var(--ltmc-pulse-sx, 1.8), 1.8); opacity: 0; }
@@ -1238,6 +1375,10 @@ export default class MapCardEntityMarker extends LitElement {
       }
       @media (prefers-reduced-motion: reduce) {
         .marker.pill .stall-pulse {
+          animation: none;
+          transform: scale(var(--ltmc-pulse-sx-rm, 1.4), 1.4);
+        }
+        .marker.bus .stall-pulse {
           animation: none;
           transform: scale(var(--ltmc-pulse-sx-rm, 1.4), 1.4);
         }
@@ -1343,7 +1484,8 @@ export default class MapCardEntityMarker extends LitElement {
          (64d611a), because this rule comes after .marker.star. */
       .marker.star.dark,
       .marker.shamrock.dark,
-      .marker.maple.dark {
+      .marker.maple.dark,
+      .marker.bus.dark {
         background: transparent;
       }
       .prefix {
