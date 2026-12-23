@@ -9,6 +9,7 @@
 
 import { trackOf } from "./TrackLine.js";
 import { escapeHtml } from "./InfoPopup.js";
+import { linksOf } from "./MarkerExtras.js";
 
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -103,12 +104,13 @@ export function pointStyleFor(style, styles) {
  * skipped. `keep(lon, lat)` filters by place (weather_area, rule 9).
  * @param {*} json
  * @param {?Function} [keep]
- * @returns {?{columns: {key: string, label: string}[], points: Array[], mx: Float64Array, my: Float64Array}}
+ * A column whose `link` is true holds an https address per point (rule 4).
+ * @returns {?{columns: {key: string, label: string, link: (boolean|undefined)}[], points: Array[], mx: Float64Array, my: Float64Array}}
  */
 export function pointsOf(json, keep = null) {
   if (!isPlainObject(json) || !Array.isArray(json.points)) return null;
   const columns = Array.isArray(json.columns)
-    ? json.columns.map((c) => ({ key: String(c?.key ?? ""), label: typeof c?.label === "string" ? c.label : String(c?.key ?? "") }))
+    ? json.columns.map((c) => ({ key: String(c?.key ?? ""), label: typeof c?.label === "string" ? c.label : String(c?.key ?? ""), ...(c?.link === true ? { link: true } : {}) }))
     : [];
   const points = [];
   for (const p of json.points) {
@@ -190,9 +192,10 @@ export function hitTest(drawn, px, py, radiusOf) {
 
 /**
  * The popup for one point (D19 rule 4): the style's label in bold, then `label: value` per column with a value.
+ * A `link` column is a link reading its label, in a new tab; a value that is no https address is left out.
  * Everything escaped.
  * @param {Array} point
- * @param {{key: string, label: string}[]} columns
+ * @param {{key: string, label: string, link: (boolean|undefined)}[]} columns
  * @param {{label: string}} style
  * @returns {string}
  */
@@ -201,6 +204,11 @@ export function pointPopupHtml(point, columns, style) {
   columns.forEach((c, n) => {
     const v = point[n + 3];
     if (v === null || v === undefined || v === "" || lines.length >= POPUP_LINES_MAX) return;
+    if (c.link === true) {
+      const [l] = linksOf([{ url: v, label: c.label }]);
+      if (l) lines.push(`<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>`);
+      return;
+    }
     if (typeof v !== "string" && !Number.isFinite(v)) return;
     lines.push(`${escapeHtml(c.label)}: ${escapeHtml(String(v))}`);
   });

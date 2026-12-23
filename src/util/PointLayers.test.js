@@ -91,6 +91,23 @@ describe("the file (rules 6, 7, 9)", () => {
     expect(pointsOf({ points: [] }).points).toEqual([]);
   });
 
+  it("keeps a column's link flag only when it is true", () => {
+    const cols = pointsOf({ points: [], columns: [{ key: "a", label: "A", link: true }, { key: "b", label: "B", link: "yes" }] }).columns;
+    expect(cols).toEqual([{ key: "a", label: "A", link: true }, { key: "b", label: "B" }]);
+  });
+
+  it("a link column is a link in a new tab, escaped, and only for https", () => {
+    const cols = [{ key: "l", label: "Read <it>", link: true }];
+    const html = (v) => pointPopupHtml([0, 0, "s", v], cols, { label: "P" });
+    expect(html("https://example.org/?a=1&b=2")).toBe('<div class="ltmc-shape-info"><b>P</b><br>'
+      + '<a href="https://example.org/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Read &lt;it&gt;</a></div>');
+    for (const bad of ["http://example.org/", "javascript:alert(1)", "words", 5, null, ""]) {
+      expect(html(bad)).toBe('<div class="ltmc-shape-info"><b>P</b></div>');
+    }
+    // an address in an ordinary column stays text
+    expect(pointPopupHtml([0, 0, "s", "https://example.org/"], [{ key: "l", label: "L" }], { label: "P" })).not.toContain("<a ");
+  });
+
   it("columns without labels use their key", () => {
     expect(pointsOf({ points: [], columns: [{ key: "a" }] }).columns).toEqual([{ key: "a", label: "a" }]);
   });
