@@ -159,6 +159,10 @@ export default class MapConfig {
     // CloudOverlayService.
     this.clouds = inputConfig.clouds;
 
+    // Santa on Christmas Eve: absent offers him, ticked, during the flight; `false` never does; a mapping sets show.
+    // Parsed by SantaOverlayService.
+    this.santa = inputConfig.santa;
+
     // `layer_control: false` (Lee, 2026-11-02): no checkboxes. Every overlay stays as configured here and a viewer's
     // stored choice is ignored, since nobody could change it back. TileLayersService.
     this.layerControl = inputConfig.layer_control !== false;

@@ -239,6 +239,7 @@ y: 3.652
 | `attribution_collapse` | true | The credits box opens in full with the map, then collapses behind an **i** button after 5 seconds or at the viewer's first press, scroll or key on the map (OpenStreetMap's attribution guideline allows both). The button reopens it, at most 40% of the map's height and scrollable. `false` keeps the box always open. |
 | `weather_area`         | none | `{latitude, longitude, radius_km}`. Shapes are drawn only where they touch this circle, and weather radar tiles only inside the box around it. |
 | `lightning`            | on, unticked                                                                                                                 | The lightning overlay. See [Lightning](#lightning). `false` removes it. |
+| `santa` | on, during the flight | Santa on Christmas Eve. See [Santa](#santa). `false` removes him. |
 | `debug` | false                                                                                                                        | Enable debug messages in console.
 | `plugins`            | []                                                                                                                           | An array of plugin definitions, see: [Plugin Options](#plugin-options), [Available plugins](#available-plugins) and [Developing plugins](#developing-plugins)     |
 
@@ -384,6 +385,19 @@ lightning: true             # the default
 #   opacity: 0.6
 #   show: true              # start ticked
 #   outline: false          # no dark ring round the strike cells
+```
+
+### Santa
+
+From 10:00 UTC on 24 December, when midnight reaches the first time zone, until he is home about 26 hours later, Santa crosses the map with nine reindeer, Rudolph leading. A "Santa" checkbox joins the layer control for the flight and leaves it when he lands; your choice is remembered in your browser. Hover over him, or tap him, for his last stop and his next. He calls at 500 places in nearly every country and territory, each in the first hour of Christmas Day by its own clock.
+
+The card works out where he is from the clock, so everybody sees him in the same place. It makes no request, needs no key and adds no entity. The route is our own, from [Natural Earth](https://www.naturalearthdata.com/)'s cities (public domain), and will not match other Santa trackers.
+
+```yaml
+santa: true                # the default
+# santa: false             # no Santa, no checkbox
+# santa:
+#   show: false            # offered, unticked
 ```
 
 ### Clouds

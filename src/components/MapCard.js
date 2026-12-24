@@ -23,6 +23,7 @@ import { answerOver } from '../util/ClickOrder.js';
 import RadarOverlayService from '../services/render/RadarOverlayService.js';
 import LightningOverlayService from '../services/render/LightningOverlayService.js';
 import CloudOverlayService from '../services/render/CloudOverlayService.js';
+import SantaOverlayService, { SANTA_CSS } from '../services/render/SantaOverlayService.js';
 import HaStaleStateService from '../services/HaStaleStateService.js';
 import { GroupFilter } from '../util/GroupFilter.js';
 import { PathFollower } from '../services/path/PathFollower.js';
@@ -129,6 +130,8 @@ export default class MapCard extends LitElement {
     this.lightningOverlayService = new LightningOverlayService(this.map, this._config.lightning, this.tileLayersService);
     // Clouds (D17): its own pane right above the tiles, under the radar's.
     this.cloudOverlayService = new CloudOverlayService(this.map, this._config.clouds, this.tileLayersService, () => this._isDarkMode());
+    // Santa, on Christmas Eve only: his own pane above the markers, under people.
+    this.santaOverlayService = new SantaOverlayService(this.map, this._config.santa, this.tileLayersService);
 
     try {
       this.pluginsRenderService.setup();
@@ -144,6 +147,8 @@ export default class MapCard extends LitElement {
       this.presenceRenderService.setup();
       this._setupOverview();
       this.initialViewRenderService.setup();
+      // After the initial view and every marker pane: his pane goes above theirs.
+      this.santaOverlayService.setup();
       // After the entities exist: a check that finds stale ones redraws.
       this.staleStateService.start();
 
@@ -465,6 +470,7 @@ export default class MapCard extends LitElement {
     this.radarOverlayService?.cleanup();
     this.lightningOverlayService?.cleanup();
     this.cloudOverlayService?.cleanup();
+    this.santaOverlayService?.cleanup();
     this.entitiesRenderService?.cleanup();
     this.presenceRenderService?.cleanup();
     this.presenceRenderService = undefined;
@@ -723,7 +729,7 @@ export default class MapCard extends LitElement {
 
   static get styles() {
     // The markercluster stylesheets are bundled, not loaded from unpkg at runtime (LiveTrackMapCard#1).
-    return [unsafeCSS(MARKERCLUSTER_CSS), css`
+    return [unsafeCSS(MARKERCLUSTER_CSS), unsafeCSS(SANTA_CSS), css`
       ha-card {
         height: 100%;
         display: flex;
