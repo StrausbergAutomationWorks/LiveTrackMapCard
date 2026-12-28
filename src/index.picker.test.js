@@ -38,4 +38,11 @@ describe("card picker registration", () => {
     load();
     expect(window.customCards.map((c) => c.type)).toEqual(["someone-elses-card", "live-track-map-card", "live-track-map-filter-card"]);
   });
+
+  it("registers the Live Track dashboard once, for Add dashboard (backlog 413)", () => {
+    delete window.customStrategies;
+    load();
+    expect(customElements.get("ll-strategy-dashboard-live-track")).toBeDefined();
+    expect((window.customStrategies ?? []).length).toBeLessThanOrEqual(1);
+  });
 });

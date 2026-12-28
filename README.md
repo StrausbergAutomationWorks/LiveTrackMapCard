@@ -38,7 +38,36 @@ picks its own entities with `entity_filter`: every entity that matches a rule is
 on the map, so a new train or vessel appears on the map, and leaves it, without
 the card being edited. Nothing else needs to be installed.
 
-One integration:
+### The Live Track dashboard
+
+The quickest way to see everything, with nothing to write:
+
+1. Open **Settings → Dashboards** and choose **Add dashboard**.
+2. Under **Community dashboards**, choose **Live Track**, then **Create**.
+
+It has two views: the map, with whatever your Live Track integrations follow,
+and the [filter card](#the-filter-card). An integration you add later appears
+on the same map, and card updates reach the dashboard by themselves. It opens
+on your home, or on what is tracked when all of that is more than 300 km away.
+
+If **Live Track** is not listed, reload the page: the card is loaded when the
+page opens.
+
+To change something, open the dashboard's raw configuration editor. `map:`
+takes any of the card's options, and `filters: false` leaves out the second view:
+
+```yaml
+strategy:
+  type: custom:live-track
+  map:
+    zoom: 11
+    theme_mode: dark
+```
+
+### On your own dashboard
+
+**Add card → Live Track Map Card** inserts the same map. To write it yourself,
+for one integration:
 
 ```yaml
 type: custom:live-track-map-card
@@ -50,10 +79,6 @@ entity_filter:
     - domain: geo_location
       attributes:
         source: live_track_ships
-      options:
-        display: attribute
-        attribute: marker_label
-        position_transition: auto
   exclude:
     - state: unavailable
 ```
@@ -76,12 +101,13 @@ entity_filter:
     - state: unavailable
 ```
 
-Whatever goes under `options:` is applied to every entity the rule matches.
-`display: attribute` with `attribute: marker_label` draws the label the
-integration chose (a train or flight number) instead of one squeezed out of the
-entity's name. `position_transition: auto` slides each
-marker to its new position over the time since its last update, at most 30
-seconds, and not at all when the browser asks for reduced motion.
+Live Track's own markers need no `options`: vessels and aircraft are drawn as
+their pictures, turned to their heading, and trains and the rest with their
+labels. Whatever you write under `options:` is applied to every entity the rule
+matches and wins over that, one option at a time: `size: 40` alone makes the
+pictures smaller. `position_transition: auto` slides each marker to its new
+position over the time since its last update, at most 30 seconds, and not at
+all when the browser asks for reduced motion.
 
 #### `entity_filter` in full
 

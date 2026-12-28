@@ -37,6 +37,7 @@ import {
 } from '../presence/OverviewRules.js';
 import { afterFrame } from '../markers/FrameBatch.js';
 import EntityFilter from '../util/EntityFilter.js';
+import { liveTrackMapConfig } from '../util/LiveTrackMap.js';
 
 export default class MapCard extends LitElement {
   static get properties() {
@@ -89,6 +90,7 @@ export default class MapCard extends LitElement {
       this._teardown();
     }
 
+    this._config.applyLiveTrackDefaults(this.hass?.states);
     this.themeMode = this._config.themeMode;
     this.map = this._setupMap();
     this._setupCreditsToggle();
@@ -391,6 +393,7 @@ export default class MapCard extends LitElement {
    * @returns {boolean} whether the list was rebuilt
    */
   _mergeFiltered() {
+    this._config?.applyLiveTrackDefaults(this.hass?.states);
     const f = this._entityFilter;
     if (!f || !this._config || !this.hass?.states) return false;
     f.update(this.hass.states);
@@ -710,21 +713,14 @@ export default class MapCard extends LitElement {
     return VERSION;
   }
 
+  /**
+   * What the card picker inserts: the ready-made map (util/LiveTrackMap.js). It was a fixed list of whatever had a
+   * position at that moment, with 24 hours of history lines: ships that arrived later never appeared (backlog 413).
+   * @param {object} hass
+   * @returns {object}
+   */
   static getStubConfig(hass) {
-    // Find a power entity for default
-    const sampleEntities = Object.keys(hass.states).filter(
-      (entityId) => {
-        const entity = hass.states[entityId];
-        return (entity.state && entity.attributes && entity.attributes.latitude && entity.attributes.longitude);
-      }
-    );
-
-    // Sample config
-    return {
-      type: 'custom:live-track-map-card',
-      history_start: '24 hours ago',
-      entities: sampleEntities
-    };
+    return liveTrackMapConfig(hass);
   }
 
   static get styles() {

@@ -11,6 +11,7 @@ import Entity from "../models/Entity.js";
 import FocusFollowConfig from "./FocusFollowConfig.js";
 import { parsePathOptions } from "../services/path/options.js";
 import { parseEntityFilter } from "../util/EntityFilter.js";
+import { withLiveTrackDefaults } from "../util/LiveTrackDefaults.js";
 
 
 export default class MapConfig {
@@ -233,6 +234,20 @@ export default class MapConfig {
     });
     if (keyed) this._entityConfigOf.set(ent, config);
     return config;
+  }
+
+  /**
+   * Live Track entities listed in `entities:` by hand (or by auto-entities) get their default look too. Needs the
+   * states, which a config does not have when it is parsed; runs once per config.
+   * @param {object} states hass.states
+   */
+  applyLiveTrackDefaults(states) {
+    if (this._defaultsApplied || !states) return;
+    this._defaultsApplied = true;
+    const next = this.staticEntries.map((ent) => withLiveTrackDefaults(ent, states));
+    if (next.every((ent, i) => ent === this.staticEntries[i])) return;
+    this.staticEntries = next;
+    this.entities = next.map((ent) => this.entityConfigFor(ent));
   }
 
   /**

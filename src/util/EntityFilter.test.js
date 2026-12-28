@@ -193,7 +193,7 @@ describe("EntityFilter on railair-map's rules", () => {
   it("first match wins, with that rule's options", () => {
     const f = run(RAILAIR, s0);
     const e = byId(f);
-    expect(e["geo_location.pl_1"]).toEqual({ entity: "geo_location.pl_1", size: 60, color: "transparent" });
+    expect(e["geo_location.pl_1"]).toMatchObject({ entity: "geo_location.pl_1", size: 60, color: "transparent" });
     expect(e["geo_location.salt_1"].size).toBe(60);
     expect(e["geo_location.bl_1"].size).toBe(28);
     expect(e["geo_location.am_1"].size).toBe(46);

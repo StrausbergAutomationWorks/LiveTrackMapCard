@@ -2,6 +2,7 @@ import MapCard from "./components/MapCard.js"
 import MapCardEntityMarker from "./components/MapCardEntityMarker.js"
 import GroupFilterCard from "./components/GroupFilterCard.js"
 import { MARKER_TAG } from "./models/Entity.js"
+import LiveTrackDashboardStrategy, { STRATEGY } from "./strategies/LiveTrackDashboardStrategy.js"
 import { VERSION } from "./version.js"
 
 // ⚠ The element names below are what make this card DISTINCT from
@@ -23,6 +24,19 @@ if (!customElements.get("live-track-map-card")) {
 // has the map card from an older bundle still gets it.
 if (!customElements.get("live-track-map-filter-card")) {
   customElements.define("live-track-map-filter-card", GroupFilterCard);
+}
+
+// The Live Track dashboard (backlog 413): its own guard, for the same reason. Home Assistant 2026.5+ lists it under
+// Add dashboard > Community dashboards; older versions take `strategy: {type: custom:live-track}`.
+if (!customElements.get(`ll-strategy-dashboard-${STRATEGY}`)) {
+  customElements.define(`ll-strategy-dashboard-${STRATEGY}`, LiveTrackDashboardStrategy);
+  window.customStrategies = window.customStrategies || [];
+  window.customStrategies.push({
+    type: STRATEGY,
+    strategyType: "dashboard",
+    name: "Live Track",
+    description: "Everything your Live Track integrations follow, on one map. New ones appear on their own.",
+  });
 }
 
 // Register card so that it appears in the "Card Picker". Create the list

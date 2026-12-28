@@ -31,11 +31,15 @@
  * - Any other rule key is refused with an error naming it, never ignored (06_MAP_CONTRACT.md
  *   D6a-ii: a silently ignored key and a broken feature look the same).
  *
+ * - A Live Track entity starts from its default look (util/LiveTrackDefaults.js); the rule's `options` win.
+ *
  * The work is incremental: Home Assistant's frontend replaces only the state objects that changed,
  * so an entity is matched again only when its own state object changed, or, for
  * `away_from_person_m`, when a person carrying it changed. The list (and `version`) changes only
  * when an entity arrives, leaves or moves to another rule.
  */
+
+import { liveTrackDefaults } from "./LiveTrackDefaults.js";
 
 const RULE_KEYS = Object.freeze(["domain", "entity_id", "state", "attributes", "not", "options", "has_position", "away_from_person_m"]);
 const FILTER_KEYS = Object.freeze(["include", "exclude"]);
@@ -205,7 +209,7 @@ export default class EntityFilter {
    */
   constructor(spec) {
     this.spec = spec;
-    /** @type {Map<string, {st: object, rule: number, entry: object|null}>} */
+    /** @type {Map<string, {st: object, rule: number, look: object|null, entry: object|null}>} */
     this._cache = new globalThis.Map();
     this._states = null;
     this._entries = [];
@@ -278,15 +282,18 @@ export default class EntityFilter {
       const c = this._cache.get(id);
       if (c && c.st === st && !(recheck && recheck.has(id))) continue;
       const rule = this._ruleFor(id, st, states);
+      // The look follows the entity (an aircraft becomes a pill): a shared object, compared by identity.
+      const look = rule < 0 ? null : liveTrackDefaults(st);
       if (c) {
         c.st = st;
-        if (c.rule !== rule) {
+        if (c.rule !== rule || c.look !== look) {
           c.rule = rule;
-          c.entry = rule < 0 ? null : { ...this.spec.include[rule].options, entity: id };
+          c.look = look;
+          c.entry = rule < 0 ? null : { ...look, ...this.spec.include[rule].options, entity: id };
           changed = true;
         }
       } else {
-        this._cache.set(id, { st, rule, entry: rule < 0 ? null : { ...this.spec.include[rule].options, entity: id } });
+        this._cache.set(id, { st, rule, look, entry: rule < 0 ? null : { ...look, ...this.spec.include[rule].options, entity: id } });
         if (rule >= 0) changed = true;
       }
     }
@@ -302,8 +309,8 @@ export default class EntityFilter {
   }
 
   /**
-   * The entries, in rule order then entity id: `{...rule options, entity: id}`. An entry object
-   * stays the same while its entity keeps its rule, so a caller can cache what it builds from it.
+   * The entries, in rule order then entity id: `{...default look, ...rule options, entity: id}`. An entry
+   * object stays the same while its entity keeps its rule and look, so a caller can cache what it builds from it.
    * @returns {object[]}
    */
   entries() {
