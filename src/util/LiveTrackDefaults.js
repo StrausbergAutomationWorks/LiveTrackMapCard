@@ -21,6 +21,9 @@ const LOOKS = Object.freeze({
   pill: Object.freeze({ ...LABEL, size: 28 }),
   label: Object.freeze({ ...LABEL_ARROW, size: 28 }),
   train: Object.freeze({ ...LABEL_ARROW, size: 46 }),
+  // A picture that turns AND shows its label, as a tag beside it (display attribute draws it bare). No arrow is drawn on
+  // a picture: `arrow_attribute` puts the tag on the side it is heading. No `color`: that would drop the tag's own.
+  ferry: Object.freeze({ ...LABEL_ARROW, size: 60, rotation_attribute: "icon_rotation_deg" }),
 });
 
 /** Every Live Track module's `source` starts with this. */
@@ -41,6 +44,7 @@ export function liveTrackDefaults(st) {
     case "live_track_ships": return LOOKS.picture;
     case "live_track_intercity_rail":
       return a.marker_shape === "pill" || a.marker_shape === "bus" || a.operator === "brightline" ? LOOKS.label : LOOKS.train;
+    case "live_track_transit": return a.map_layer === "water" ? LOOKS.ferry : LOOKS.label;
     default: return LOOKS.label;
   }
 }

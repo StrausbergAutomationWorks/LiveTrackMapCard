@@ -21,6 +21,12 @@ const LIVE = [
   [{ source: "live_track_commuter_rail" }, { ...ARROW, size: 28 }],
   [{ source: "live_track_weather" }, { ...ARROW, size: 28 }],
   [{ source: "live_track_something_new" }, { ...ARROW, size: 28 }],
+  // Live Track Transit: a ferry is a picture that turns, everything else a label (the live map's rule of 2026-12-28).
+  [{ source: "live_track_transit", map_layer: "water" }, { ...ARROW, size: 60, rotation_attribute: "icon_rotation_deg" }],
+  [{ source: "live_track_transit", map_layer: "rail", marker_shape: "square" }, { ...ARROW, size: 28 }],
+  [{ source: "live_track_transit", map_layer: "road" }, { ...ARROW, size: 28 }],
+  [{ source: "live_track_transit" }, { ...ARROW, size: 28 }],
+  [{ source: "live_track_something_new", map_layer: "water" }, { ...ARROW, size: 28 }],
 ];
 
 describe("liveTrackDefaults", () => {
@@ -46,6 +52,17 @@ describe("in entity_filter", () => {
     const f = filter({ size: 40, color: "#112233" });
     f.update({ "geo_location.a": ship });
     expect(f.entries()[0]).toEqual({ ...PIC, size: 40, color: "#112233", entity: "geo_location.a" });
+  });
+  it("a ferry keeps its route tag's own colours: no color is written for it", () => {
+    const f = filter();
+    f.update({ "geo_location.f": st({ source: "live_track_transit", map_layer: "water" }) });
+    expect(f.entries()[0]).toMatchObject({ size: 60, rotation_attribute: "icon_rotation_deg", attribute: "marker_label" });
+    expect(f.entries()[0]).not.toHaveProperty("color");
+  });
+  it("the live map's ferry rule, which names no arrow_attribute, keeps its tag on the side the ferry is heading", () => {
+    const f = filter({ ...LAB, size: 60, rotation_attribute: "icon_rotation_deg", rotation_transition: 3 });
+    f.update({ "geo_location.f": st({ source: "live_track_transit", map_layer: "water" }) });
+    expect(f.entries()[0]).toMatchObject({ arrow_attribute: "icon_rotation_deg", rotation_attribute: "icon_rotation_deg" });
   });
   it("another integration's entity gets nothing", () => {
     const f = filter();
