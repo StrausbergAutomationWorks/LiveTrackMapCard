@@ -35,6 +35,8 @@ export const PROXIMITY_PAIRS = [
 export const LAYER_PRECEDENCE = {
   air: ["live_track_aircraft", "live_track_ships"],
   air_low: ["live_track_aircraft", "live_track_ships"],
+  // A ferry in its city's transport feed knows its route, next stop and delay (Lee 2026-12-28).
+  water: ["live_track_transit", "live_track_ships"],
 };
 
 /**

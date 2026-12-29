@@ -23,10 +23,18 @@ const z = (name) => Number(map.getPane(name).style.zIndex);
 
 describe('the classes', () => {
   it('are D10\'s, in the order of their offsets', () => {
-    const byOffset = Object.entries(MAP_LAYER_OFFSETS).sort((a, b) => a[1] - b[1]).map(([n]) => n);
+    // `road` is half a step and has no panes of its own: the next test.
+    const byOffset = Object.entries(MAP_LAYER_OFFSETS).filter(([n]) => n !== 'road').sort((a, b) => a[1] - b[1]).map(([n]) => n);
     expect(BANDS).toEqual(byOffset);
     BANDS.forEach((name, i) => expect(MAP_LAYER_OFFSETS[name]).toBe(-10000 + i * BAND_STEP));
     expect(BAND_BASE).toBe(-10000);
+  });
+
+  it('`road` shares water\'s panes, above the boats and below the trains', () => {
+    const { water, road, rail } = MAP_LAYER_OFFSETS;
+    expect(bandOf(road)).toBe(bandOf(water));
+    expect(road).toBeGreaterThan(water);
+    expect(road).toBeLessThan(rail);
   });
 
   // D10 since 83f8d70: weather (-10000) 0, fixed (0) 1, water 2, rail 3, air_low 4, air 5; air_warfare 6 since

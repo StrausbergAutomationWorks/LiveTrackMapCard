@@ -245,6 +245,35 @@ export function pillPulseStyle(w, size, out) {
   return ` --ltmc-pulse-sx: ${+(1 + 0.8 * k).toFixed(3)}; --ltmc-pulse-sx-rm: ${+(1 + 0.4 * k).toFixed(3)};`;
 }
 
+/** The square's padding each side of its label, CSS px, and its corner radius as a fraction of its height (D4a-square). */
+export const SQUARE_PAD_PX = 5;
+export const SQUARE_RADIUS = 0.22;
+
+/**
+ * The square's width for its label at height `h` (06_MAP_CONTRACT.md D4a-square): square for one or two characters,
+ * wider for a longer one.
+ * @param {*} title the label
+ * @param {number} h the marker's size
+ * @returns {number}
+ */
+export function squareWidthPx(title, h) {
+  const n = String(title ?? "").length;
+  return Math.max(h, Math.round(n * PILL_CHAR_PX + 2 * SQUARE_PAD_PX));
+}
+
+/**
+ * How far from the square's centre its arrow's base stands along a bearing (0 = north, clockwise): on the rounded
+ * box's tangent across that bearing, so the base touches the box and never cuts a corner.
+ * @param {*} deg degrees, any number; not a number: north
+ * @param {number} w
+ * @param {number} h
+ * @returns {number}
+ */
+export function squareEdgePx(deg, w, h) {
+  const t = ((Number(deg) || 0) * Math.PI) / 180, r = h * SQUARE_RADIUS;
+  return (w / 2 - r) * Math.abs(Math.sin(t)) + (h / 2 - r) * Math.abs(Math.cos(t)) + r;
+}
+
 /** The bus's front end, kept clear of its label, and its padding each side, CSS px at 28 px tall (D4a-bus). */
 export const BUS_FRONT_PX = 11;
 export const BUS_PAD_PX = 7;
@@ -782,6 +811,22 @@ export default class MapCardEntityMarker extends LitElement {
         </div>
       `;
     }
+    if (this.shape === "square" && !this.picture && !this.icon) {
+      // The square (D4a-square, 2026-12-28): the disc's fill, ring and inner ring on a rounded square, a city line's
+      // sign. The arrow, pulse and delay badge as on the pill. With its label as a heading tag it is empty.
+      const sw = tag ? this.size : squareWidthPx(this.title, this.size);
+      return html`
+        <div
+          class="marker square ${this.extraCssClasses ? this.extraCssClasses : ""}"
+          style="background-color: ${this.color}; ${ringStyle(this.color, this.ringColor, this.ringWidth)}${innerRingStyle(this.innerRingColor, this.innerRingWidth)} ${labelTextStyle(this.color, this.labelColor, this.labelOutline)} height: ${this.size}px; width: ${sw}px; border-radius: ${+(this.size * SQUARE_RADIUS).toFixed(2)}px;${pillLeftStyle(sw, this.size)}"
+          @click=${this._badgeTap}
+          >
+          ${this._pulse(sw)}
+          ${tag ? this._tag() : this._edgeArrow(sw, squareEdgePx(this.arrow, sw, this.size))}
+          ${tag ? this._delayOpposite() : this._inner(sw)}
+        </div>
+      `;
+    }
     if (this.shape === "bus" && !this.picture && !this.icon) {
       // The bus (D4a-bus, 2026-12-21): seen from the side, its body `size` tall and as wide as its label and
       // windscreen, centred on the icon box, the wheels below it; upright, facing east or west. The arrow, pulse and
@@ -1080,9 +1125,9 @@ export default class MapCardEntityMarker extends LitElement {
   }
 
   /**
-   * The arrow of a pill or a bus (D4a-pill, D4a-bus): its frame is a square as wide as the marker, centred on it and
-   * turned as the disc's; the arrow sits on the shape's outer edge along the bearing (pillEdgePx, busEdgePx), not on
-   * a circle. Colours as the disc's arrow. Nothing without an angle.
+   * The arrow of a pill, a square or a bus (D4a-pill, D4a-square, D4a-bus): its frame is a square as wide as the marker, centred on it and
+   * turned as the disc's; the arrow sits on the shape's outer edge along the bearing (pillEdgePx, squareEdgePx,
+   * busEdgePx), not on a circle. Colours as the disc's arrow. Nothing without an angle.
    * @param {number} pw the marker's width
    * @param {number} d from its centre to its edge along the bearing, px
    * @returns {unknown}
@@ -1364,6 +1409,10 @@ export default class MapCardEntityMarker extends LitElement {
         border-radius: 999px;
         animation-name: ltmc-stall-pulse-pill;
       }
+      .marker.square {
+        white-space: nowrap;
+      }
+      .marker.square .stall-pulse,
       .marker.bus .stall-pulse {
         border-radius: 8px;
         animation-name: ltmc-stall-pulse-pill;
@@ -1378,6 +1427,7 @@ export default class MapCardEntityMarker extends LitElement {
           animation: none;
           transform: scale(var(--ltmc-pulse-sx-rm, 1.4), 1.4);
         }
+        .marker.square .stall-pulse,
         .marker.bus .stall-pulse {
           animation: none;
           transform: scale(var(--ltmc-pulse-sx-rm, 1.4), 1.4);

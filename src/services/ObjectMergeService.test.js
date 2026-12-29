@@ -45,6 +45,14 @@ describe('mergedAway: identity', () => {
     // far apart: identity alone decides
     expect(mergedAway([a, at(b, 40, -88)])).toEqual(new Set(['geo_location.a_vessel']));
   });
+  it('a ferry in a transport feed and on AIS: the transport feed wins, whatever the ids sort as', () => {
+    const ids = { object_ids: { mmsi: '503345500' } };
+    const ais = ship('geo_location.a_vessel', ids);
+    const ferry = { id: 'geo_location.z_ferry', lat: -33.85, lng: 151.21,
+      attributes: { source: 'live_track_transit', map_layer: 'water', ...ids } };
+    expect(mergedAway([ais, ferry])).toEqual(new Set(['geo_location.a_vessel']));
+    expect(mergedAway([ferry, ais])).toEqual(new Set(['geo_location.a_vessel']));
+  });
   it('never merges two entities of the same source', () => {
     const a = ship('geo_location.v1', { object_ids: { mmsi: '257000001' } });
     const b = ship('geo_location.v2', { object_ids: { mmsi: '257000001' } });

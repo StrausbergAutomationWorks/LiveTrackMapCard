@@ -55,9 +55,9 @@ export function parseRingWidth(value) {
  * leaves and a stem, Irish Rail's InterCity trains (Lee 2026-11-09 00:53).
  * "pill": a stadium as tall as the marker and as wide as its label, the Netherlands' Intercity trains (D4a-pill,
  * 2026-11-28). "bus": a bus seen from the side with its label on the body, a railroad's replacement bus (D4a-bus,
- * 2026-12-21).
+ * 2026-12-21). "square": a rounded square, the sign of a city's train, metro or tram line (D4a-square, 2026-12-28).
  */
-export const MARKER_SHAPES = Object.freeze(["star", "maple", "shamrock", "pill", "bus"]);
+export const MARKER_SHAPES = Object.freeze(["star", "maple", "shamrock", "pill", "bus", "square"]);
 
 /**
  * Where an emitter may ask for its label with `marker_label_placement`
@@ -172,11 +172,14 @@ export function parseMarkerShape(value) {
 /**
  * 06_MAP_CONTRACT.md D10: an integration names its layer, the card owns the
  * numbers. Leaflet stacks a marker at its screen y plus zIndexOffset, so a
- * class is lifted only by a step larger than any screen height.
+ * class is lifted only by a step larger than any screen height. `road` (2026-12-28, city buses) is
+ * half a step, between `water` and `rail`, so no other class's number moved; it has no pane of its
+ * own and shares `water`'s (MarkerPlacement), ordered above the boats there by this number.
  */
 export const MAP_LAYER_OFFSETS = Object.freeze({
   fixed: 0,
   water: 10000,
+  road: 15000,
   rail: 20000,
   air_low: 30000,
   air: 40000,
