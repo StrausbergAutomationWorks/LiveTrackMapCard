@@ -108,8 +108,8 @@ const zoneState = (lat, lng, extra = {}) => ({ state: "0", attributes: { latitud
 describe("zones", () => {
   it("draws every non-passive zone with a position", () => {
     const states = {
-      "zone.home": zoneState(41.9, -88.0, { icon: "mdi:home", friendly_name: "Home" }),
-      "zone.announce": zoneState(41.9, -88.0, { passive: true }),
+      "zone.home": zoneState(41.88, -87.63, { icon: "mdi:home", friendly_name: "Home" }),
+      "zone.announce": zoneState(41.88, -87.63, { passive: true }),
       "zone.nopos": { state: "0", attributes: { friendly_name: "x" } },
       "person.p": { state: "home", attributes: { latitude: 1, longitude: 2 } },
     };
@@ -143,14 +143,14 @@ describe("zones", () => {
 
 describe("which zone a person is in", () => {
   const states = {
-    "zone.home": zoneState(41.9, -88.0),
-    "zone.announce": zoneState(41.9, -88.0, { passive: true }),
+    "zone.home": zoneState(41.88, -87.63),
+    "zone.announce": zoneState(41.88, -87.63, { passive: true }),
     "zone.unlisted": zoneState(50, 50),
   };
   const zones = drawnZones(states).filter((z) => z.id !== "zone.unlisted");
   it("first active zone of in_zones, if drawn", () => {
     const p = { entity_id: "person.p", state: "home", attributes: { in_zones: ["zone.announce", "zone.home"] } };
-    expect(zoneOf(p, { lat: 41.9, lng: -88.0 }, zones, states)).toBe("zone.home");
+    expect(zoneOf(p, { lat: 41.88, lng: -87.63 }, zones, states)).toBe("zone.home");
   });
   it("first active zone not drawn: no zone", () => {
     const p = { entity_id: "person.p", state: "x", attributes: { in_zones: ["zone.unlisted", "zone.home"] } };
@@ -158,24 +158,24 @@ describe("which zone a person is in", () => {
   });
   it("no in_zones attribute: by position", () => {
     const p = { entity_id: "device_tracker.t", state: "home", attributes: {} };
-    expect(zoneOf(p, { lat: 41.9, lng: -88.0 }, zones, states)).toBe("zone.home");
+    expect(zoneOf(p, { lat: 41.88, lng: -87.63 }, zones, states)).toBe("zone.home");
   });
   it("in_zones empty and away: no zone even inside one", () => {
     const p = { entity_id: "device_tracker.t", state: "not_home", attributes: { in_zones: [] } };
-    expect(zoneOf(p, { lat: 41.9, lng: -88.0 }, zones, states)).toBeUndefined();
+    expect(zoneOf(p, { lat: 41.88, lng: -87.63 }, zones, states)).toBeUndefined();
   });
   it("in_zones empty and not away: by position", () => {
     const p = { entity_id: "device_tracker.t", state: "Somewhere", attributes: { in_zones: [] } };
-    expect(zoneOf(p, { lat: 41.9, lng: -88.0 }, zones, states)).toBe("zone.home");
+    expect(zoneOf(p, { lat: 41.88, lng: -87.63 }, zones, states)).toBe("zone.home");
   });
   it("only persons and trackers", () => {
-    expect(zoneOf({ entity_id: "geo_location.x", state: "1", attributes: {} }, { lat: 41.9, lng: -88 }, zones, states)).toBeUndefined();
+    expect(zoneOf({ entity_id: "geo_location.x", state: "1", attributes: {} }, { lat: 41.88, lng: -87.63 }, zones, states)).toBeUndefined();
   });
   it("location: own position, else a person's first active zone", () => {
     expect(locationOf({ entity_id: "person.p", attributes: { latitude: 1, longitude: 2, gps_accuracy: 7 } }, states))
       .toEqual({ lat: 1, lng: 2, gpsAccuracy: 7 });
     expect(locationOf({ entity_id: "person.p", attributes: { in_zones: ["zone.announce", "zone.home"] } }, states))
-      .toEqual({ lat: 41.9, lng: -88.0, gpsAccuracy: 0 });
+      .toEqual({ lat: 41.88, lng: -87.63, gpsAccuracy: 0 });
     expect(locationOf({ entity_id: "device_tracker.t", attributes: { in_zones: ["zone.home"] } }, states)).toBeNull();
   });
 });

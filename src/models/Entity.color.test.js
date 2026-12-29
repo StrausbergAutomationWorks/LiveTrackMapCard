@@ -22,7 +22,7 @@ const ID = 'geo_location.x';
  * @returns {{entity: Entity, hass: object}}
  */
 function makeEntity({ configuredColor = null, markerColor } = {}) {
-  const attributes = { friendly_name: 'X', latitude: 41.9, longitude: -87.9, marker_label: 'X 1' };
+  const attributes = { friendly_name: 'X', latitude: 41.88, longitude: -87.63, marker_label: 'X 1' };
   if (markerColor !== undefined) attributes.marker_color = markerColor;
   const hass = {
     states: { [ID]: { state: '1.0', attributes } },

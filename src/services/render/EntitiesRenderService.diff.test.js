@@ -12,7 +12,7 @@ jest.mock('../../util/Logger.js');
 // on every change, so the same object is the same state.
 
 const ID = 'geo_location.a';
-const state = (lat = 41.9) => ({ state: '1', attributes: { latitude: lat, longitude: -87.9 } });
+const state = (lat = 41.88) => ({ state: '1', attributes: { latitude: lat, longitude: -87.63 } });
 
 /**
  * @param {object} [over] fields over the stand-in
@@ -20,7 +20,7 @@ const state = (lat = 41.9) => ({ state: '1', attributes: { latitude: lat, longit
  */
 function fakeEntity(over = {}) {
   return {
-    id: ID, attributes: {}, config: { id: ID }, latLng: { lat: 41.9, lng: -87.9 }, display: 'marker',
+    id: ID, attributes: {}, config: { id: ID }, latLng: { lat: 41.88, lng: -87.63 }, display: 'marker',
     marker: {}, historyManager: { hasHistory: false }, update: jest.fn(), hide: jest.fn(), ...over,
   };
 }
@@ -52,8 +52,8 @@ describe('the per-entity skip', () => {
   it('updates again when Home Assistant replaces the object', async () => {
     const ent = fakeEntity();
     const svc = service(ent);
-    await svc.render({ states: { [ID]: state(41.9) } });
-    await svc.render({ states: { [ID]: state(41.9) } });
+    await svc.render({ states: { [ID]: state(41.88) } });
+    await svc.render({ states: { [ID]: state(41.88) } });
     expect(ent.update).toHaveBeenCalledTimes(2);
   });
 

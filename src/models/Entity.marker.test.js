@@ -20,8 +20,8 @@ function makeEntity({
         attributes: {
           friendly_name: 'X',
           entity_picture: picture,
-          latitude: 41.9,
-          longitude: -87.9,
+          latitude: 41.88,
+          longitude: -87.63,
           ...(bearing === undefined ? {} : { icon_rotation_deg: bearing }),
         },
       },

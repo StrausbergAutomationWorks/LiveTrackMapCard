@@ -21,7 +21,7 @@ function makeHass() {
 }
 
 const E = "geo_location.aircraft_abc123";
-const good = (lu) => ({a: {latitude: 41.9, longitude: -87.9}, lu});
+const good = (lu) => ({a: {latitude: 41.88, longitude: -87.63}, lu});
 
 describe("HaHistoryService subscription callback", () => {
   let errorSpy, warnSpy;

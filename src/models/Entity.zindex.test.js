@@ -20,7 +20,7 @@ const ID = 'geo_location.x';
  * @returns {{entity: Entity, hass: object}}
  */
 function makeEntity({ configured = null, layer } = {}) {
-  const attributes = { friendly_name: 'X', latitude: 41.9, longitude: -87.9 };
+  const attributes = { friendly_name: 'X', latitude: 41.88, longitude: -87.63 };
   if (layer !== undefined) attributes.map_layer = layer;
   const hass = {
     states: { [ID]: { state: '1.0', attributes } },

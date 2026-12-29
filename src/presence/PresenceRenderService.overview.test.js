@@ -7,7 +7,7 @@ import PresenceRenderService, { ZONE_PANE } from "./PresenceRenderService.js";
 // bubble at 1.25x, a zone's radius shows when selected or on the Zones tab, and a tap selects.
 
 let el, host, map, svc;
-const HOME = [41.9, -88.0];
+const HOME = [41.88, -87.63];
 const zone = (lat, lng, extra = {}) => ({ state: "0", attributes: { latitude: lat, longitude: lng, radius: 100, friendly_name: "Zone", icon: "mdi:map-marker", ...extra } });
 
 /**

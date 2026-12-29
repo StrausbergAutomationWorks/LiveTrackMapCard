@@ -25,7 +25,7 @@ afterEach(() => { clock = 1000; });
  */
 function live(bearing, rotationTransition) {
   const hass = {
-    states: { 'geo_location.x': { state: '1', attributes: { friendly_name: 'X', latitude: 41.9, longitude: -87.9, icon_rotation_deg: bearing } } },
+    states: { 'geo_location.x': { state: '1', attributes: { friendly_name: 'X', latitude: 41.88, longitude: -87.63, icon_rotation_deg: bearing } } },
     formatEntityState: jest.fn(() => 'S'),
     formatEntityAttributeValue: jest.fn(() => 'A'),
     hassUrl: jest.fn((u) => u),

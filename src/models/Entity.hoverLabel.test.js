@@ -25,7 +25,7 @@ function makeEntity(extra = {}, { distanceEntity = null } = {}) {
         state: '1.0',
         attributes: {
           friendly_name: 'Metra unit 8461',
-          latitude: 41.95, longitude: -87.72,
+          latitude: 41.88, longitude: -87.63,
           ...extra,
         },
       },

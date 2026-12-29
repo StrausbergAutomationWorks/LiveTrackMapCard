@@ -15,7 +15,7 @@ let map;
 function makeMap(options = {}) {
   el = document.createElement("div");
   document.body.appendChild(el);
-  map = L.map(el, options).setView([41.9, -88.0], 10);
+  map = L.map(el, options).setView([41.88, -87.63], 10);
   map.getSize = () => L.point(390, 620);
   return map;
 }

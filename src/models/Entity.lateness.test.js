@@ -19,7 +19,7 @@ jest.mock('./EntityHistoryManager.js');
  */
 function makeEntity({ attrs = {}, config = {} } = {}) {
   const attributes = {
-    friendly_name: 'Metra 835', latitude: 41.9, longitude: -87.8, marker_label: '835',
+    friendly_name: 'Metra 835', latitude: 41.88, longitude: -87.63, marker_label: '835',
     marker_color: '#0B3B8C', source: 'live_track_commuter_rail', delay_min: 12,
   };
   for (const [k, v] of Object.entries(attrs)) {

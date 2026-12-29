@@ -239,12 +239,12 @@ describe("the checkbox", () => {
   });
   it("weather_area: tiles only inside its box; without it, no bounds (Lee, 2026-11-02)", async () => {
     L._Grid.made.length = 0;
-    const a = make(undefined, ALL, { area: { lat: 41.89, lon: -87.98, km: 150 } });
+    const a = make(undefined, ALL, { area: { lat: 41.88, lon: -87.63, km: 150 } });
     a.svc.setup();
     a.svc.render({ states: {} });
     await flush();
     const bounds = L._Grid.made.at(-1).options.bounds;
-    expect(bounds[0][0]).toBeCloseTo(41.89 - 150 / 111.2, 6);
+    expect(bounds[0][0]).toBeCloseTo(41.88 - 150 / 111.2, 6);
     L._Grid.made.length = 0;
     const b = make(undefined, ALL);
     b.svc.setup();

@@ -32,7 +32,7 @@ function control() {
  * @param {{lat: number, lng: number}|null} latLng
  * @returns {object} a stand-in Entity
  */
-function fakeEntity(id, attribution, latLng = { lat: 41.9, lng: -87.9 }) {
+function fakeEntity(id, attribution, latLng = { lat: 41.88, lng: -87.63 }) {
   return { id, attributes: { attribution }, config: { id, focusOnFit: false }, latLng, update: jest.fn(), hide: jest.fn() };
 }
 

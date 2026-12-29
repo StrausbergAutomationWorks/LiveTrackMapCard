@@ -20,7 +20,7 @@ const noop = jest.fn();
  * @returns {{entity: Entity, hass: object}}
  */
 function makeEntity({ display = 'marker', picture = 'https://ha/b737.svg', altitude } = {}) {
-  const attributes = { friendly_name: 'X', entity_picture: picture, latitude: 41.9, longitude: -87.9 };
+  const attributes = { friendly_name: 'X', entity_picture: picture, latitude: 41.88, longitude: -87.63 };
   if (altitude !== undefined) attributes.altitude_m = altitude;
   const hass = {
     states: { 'geo_location.x': { state: '1.0', attributes } },

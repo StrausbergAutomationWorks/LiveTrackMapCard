@@ -18,7 +18,7 @@ const ID = 'geo_location.amtrak_train_5_8';
  * @returns {{entity: Entity, hass: object}}
  */
 function makeEntity({ configuredColor = null, shape } = {}) {
-  const attributes = { friendly_name: 'X', latitude: 41.9, longitude: -87.9, marker_label: '5',
+  const attributes = { friendly_name: 'X', latitude: 41.88, longitude: -87.63, marker_label: '5',
     marker_color: '#FFFFFF', marker_ring_color: '#3C3B6E' };
   if (shape !== undefined) attributes.marker_shape = shape;
   const hass = {

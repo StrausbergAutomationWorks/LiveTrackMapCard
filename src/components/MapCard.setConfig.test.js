@@ -19,7 +19,7 @@ jest.mock('../util/Logger.js');
 // toggle, so a change to the entity list ALONE is applied in place.
 describe('MapCard.setConfig', () => {
   const base = {
-    type: 'custom:live-track-map-card', x: 41.9, y: -87.9, zoom: 9,
+    type: 'custom:live-track-map-card', x: 41.88, y: -87.63, zoom: 9,
     cluster_markers: true,
     entities: [{ entity: 'geo_location.a' }, { entity: 'geo_location.b' }],
   };
@@ -100,7 +100,7 @@ describe('MapCard.setConfig', () => {
 
   it('rebuilds when there is no map yet', () => {
     card.map = undefined;
-    card.setConfig({ ...base, entities: [] , x: 41.9 });
+    card.setConfig({ ...base, entities: [] , x: 41.88 });
     expect(card.setupNeeded).toBe(true);
     expect(card.entitiesRenderService.updateEntityConfigs).not.toHaveBeenCalled();
   });
